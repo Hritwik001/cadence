@@ -241,4 +241,28 @@ describe('useIssueStore — normalized state, optimistic mutations & atomic fail
     expect(useIssueStore.getState().totalIssueCount).toBe(59);
     expect(mockDbIssues.has('CAD-1003')).toBe(false);
   });
+
+  it('tracks live workspaceStats analytics, switches active engineer persona, and navigates across pages', async () => {
+    const store = useIssueStore.getState();
+    expect(store.workspaceStats.totalIssues).toBe(60);
+
+    store.setCurrentUser('Marcus Vance');
+    expect(useIssueStore.getState().currentUser).toBe('Marcus Vance');
+
+    store.setActivePage('my_issues');
+    expect(useIssueStore.getState().activePage).toBe('my_issues');
+
+    store.setActivePage('insights');
+    expect(useIssueStore.getState().activePage).toBe('insights');
+
+    store.toggleSidebar();
+    expect(useIssueStore.getState().isSidebarCollapsed).toBe(true);
+
+    store.toggleSummaryStrip();
+    expect(useIssueStore.getState().showSummaryStrip).toBe(false);
+
+    await store.navigateToFilteredWorkboard({ categories: ['Security'] });
+    expect(useIssueStore.getState().activePage).toBe('workboard');
+    expect(useIssueStore.getState().filters.categories).toEqual(['Security']);
+  });
 });

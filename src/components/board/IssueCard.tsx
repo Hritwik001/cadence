@@ -47,8 +47,6 @@ export const IssueCard: React.FC<IssueCardProps> = React.memo(
       dragListeners?.onKeyDown?.(event);
       if (event.defaultPrevented) return;
 
-      // Enter opens the Detail Drawer; Space lifts/drops via @dnd-kit KeyboardSensor
-      // (or also selects when standalone in unit tests without dragListeners)
       if (event.key === 'Enter' || (!dragListeners && event.key === ' ')) {
         event.preventDefault();
         onSelect?.(issue.id);
@@ -67,19 +65,19 @@ export const IssueCard: React.FC<IssueCardProps> = React.memo(
         data-issue-card={isOverlay ? undefined : issue.id}
         data-testid={isOverlay ? 'drag-overlay-card' : `issue-card-${issue.key}`}
         aria-label={`${issue.key}: ${issue.title}`}
-        className={`calm-transition group flex cursor-grab select-none flex-col gap-2 rounded-lg border bg-surface p-3.5 text-left active:cursor-grabbing ${
+        className={`calm-transition group flex cursor-grab select-none flex-col gap-2 rounded-xl border bg-surface p-3.5 text-left active:cursor-grabbing ${
           isOverlay
-            ? 'cursor-grabbing border-hairline-strong shadow-drag'
+            ? 'cursor-grabbing border-accent/45 shadow-drag ring-1 ring-accent/20'
             : isDraggingSource
               ? 'border-dashed border-hairline-strong opacity-35'
               : isSelected
-                ? 'border-accent bg-surface'
-                : 'border-hairline hover:border-hairline-strong hover:bg-surface-hover'
+                ? 'border-accent bg-surface shadow-card-hover ring-1 ring-accent/25'
+                : 'elevated-card border-hairline hover:border-hairline-strong hover:bg-surface-hover'
         } ${isPending && !isOverlay ? 'opacity-70' : ''}`}
       >
         {/* 1. Top Row: Monospace ticket key (left) + subtle priority icon (right) */}
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] font-normal tracking-tight text-muted">
+          <span className="font-mono text-[11px] font-medium tracking-tight text-muted group-hover:text-secondary">
             {issue.key}
           </span>
           <PriorityIcon priority={issue.priority} />
@@ -90,7 +88,7 @@ export const IssueCard: React.FC<IssueCardProps> = React.memo(
           {issue.title}
         </h3>
 
-        {/* 3. Footer Row: Single understated category tag (left) + 22px monochrome initials avatar (right) */}
+        {/* 3. Footer Row: Single semantic category tag (left) + 22px duotone initials avatar (right) */}
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <CategoryBadge category={issue.category} />
           <Avatar name={issue.assignee} size="sm" />

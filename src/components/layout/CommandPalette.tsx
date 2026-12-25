@@ -2,14 +2,19 @@ import React, { useEffect, useMemo, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   AlertTriangle,
+  BarChart3,
   Columns3,
   FilterX,
+  Flame,
+  FolderKanban,
   List,
   Moon,
+  PanelLeft,
   Plus,
   RotateCcw,
   Search,
   Sun,
+  UserCheck,
 } from 'lucide-react';
 import type { ThemeMode } from '../../hooks/useTheme';
 import { useIssueStore } from '../../store/useIssueStore';
@@ -30,7 +35,9 @@ interface CommandItem {
 export const CommandPalette: React.FC<CommandPaletteProps> = ({ theme, onToggleTheme }) => {
   const isOpen = useIssueStore((s) => s.isCommandPaletteOpen);
   const setOpen = useIssueStore((s) => s.setCommandPaletteOpen);
+  const setActivePage = useIssueStore((s) => s.setActivePage);
   const setViewMode = useIssueStore((s) => s.setViewMode);
+  const toggleSidebar = useIssueStore((s) => s.toggleSidebar);
   const setCreateModalOpen = useIssueStore((s) => s.setCreateModalOpen);
   const simulateFailure = useIssueStore((s) => s.simulateFailure);
   const setSimulateFailure = useIssueStore((s) => s.setSimulateFailure);
@@ -43,15 +50,43 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ theme, onToggleT
   const commands: CommandItem[] = useMemo(
     () => [
       {
+        id: 'nav-workboard',
+        label: 'Go to Sprint Workboard',
+        shortcut: '1',
+        icon: <FolderKanban className="h-3.5 w-3.5" strokeWidth={1.75} />,
+        action: () => setActivePage('workboard'),
+      },
+      {
+        id: 'nav-my-issues',
+        label: 'Go to My Assigned Issues',
+        shortcut: '2',
+        icon: <UserCheck className="h-3.5 w-3.5" strokeWidth={1.75} />,
+        action: () => setActivePage('my_issues'),
+      },
+      {
+        id: 'nav-triage',
+        label: 'Go to P0 Incident War Room',
+        shortcut: '3',
+        icon: <Flame className="h-3.5 w-3.5" strokeWidth={1.75} />,
+        action: () => setActivePage('triage'),
+      },
+      {
+        id: 'nav-insights',
+        label: 'Go to Workspace Insights & Analytics',
+        shortcut: '4',
+        icon: <BarChart3 className="h-3.5 w-3.5" strokeWidth={1.75} />,
+        action: () => setActivePage('insights'),
+      },
+      {
         id: 'switch-board',
-        label: 'Switch to Board View',
+        label: 'Switch to Kanban Board View',
         shortcut: 'B',
         icon: <Columns3 className="h-3.5 w-3.5" strokeWidth={1.75} />,
         action: () => setViewMode('board'),
       },
       {
         id: 'switch-table',
-        label: 'Switch to Table View',
+        label: 'Switch to Dense Table View',
         shortcut: 'T',
         icon: <List className="h-3.5 w-3.5" strokeWidth={1.75} />,
         action: () => setViewMode('table'),
@@ -62,6 +97,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ theme, onToggleT
         shortcut: 'C',
         icon: <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />,
         action: () => setCreateModalOpen(true),
+      },
+      {
+        id: 'toggle-sidebar',
+        label: 'Toggle Navigation Sidebar',
+        shortcut: '[',
+        icon: <PanelLeft className="h-3.5 w-3.5" strokeWidth={1.75} />,
+        action: () => toggleSidebar(),
       },
       {
         id: 'toggle-failure',
@@ -103,11 +145,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ theme, onToggleT
       clearFilters,
       onToggleTheme,
       resetDataset,
+      setActivePage,
       setCreateModalOpen,
       setSimulateFailure,
       setViewMode,
       simulateFailure,
       theme,
+      toggleSidebar,
     ],
   );
 
@@ -161,7 +205,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ theme, onToggleT
           onKeyDown={handleKeyDown}
           data-testid="command-palette-dialog"
           aria-describedby={undefined}
-          className="modal-enter fixed left-1/2 top-[22%] z-[60] w-[calc(100vw-2rem)] max-w-[480px] -translate-x-1/2 -translate-y-1/4 overflow-hidden rounded-xl border border-hairline bg-surface text-primary shadow-popover outline-none"
+          className="modal-enter fixed left-1/2 top-[22%] z-[60] w-[calc(100vw-2rem)] max-w-[490px] -translate-x-1/2 -translate-y-1/4 overflow-hidden rounded-xl border border-hairline bg-surface text-primary shadow-popover outline-none"
         >
           <Dialog.Title className="sr-only">Workspace Command Palette</Dialog.Title>
 
@@ -172,7 +216,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ theme, onToggleT
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Type a command…"
+              placeholder="Jump to page or run a workspace command…"
               aria-label="Filter workspace commands"
               data-testid="command-palette-input"
               className="h-full w-full bg-transparent text-[13px] text-primary placeholder:text-muted focus:outline-none"
@@ -182,7 +226,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ theme, onToggleT
             </kbd>
           </div>
 
-          <div role="listbox" className="max-h-[300px] overflow-y-auto p-1.5">
+          <div
+            role="listbox"
+            className="cadence-scroll max-h-[340px] overflow-y-auto p-1.5"
+          >
             {filteredCommands.length === 0 ? (
               <div className="py-6 text-center text-[12.5px] text-muted">
                 No matching workspace commands

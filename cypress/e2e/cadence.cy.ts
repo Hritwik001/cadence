@@ -114,5 +114,21 @@ describe('Cadence — 50,000-Issue Enterprise Cloud Workboard E2E', () => {
       .first()
       .should('be.visible')
       .and('contain.text', uniqueTitle);
+
+    // 5. Verify v2.0 Multi-Page Enterprise Shell (My Issues Persona Cockpit, P0 War Room & Workspace Insights)
+    cy.get('[data-testid="nav-page-my_issues"]').click();
+    cy.get('[data-testid="my-issues-view"]').should('be.visible');
+
+    cy.get('[data-testid="persona-switcher-trigger"]').click();
+    cy.get('[data-testid="persona-option-Marcus Vance"]').click();
+    cy.get('[data-testid="my-issues-view"]').should('contain.text', 'Marcus Vance');
+
+    cy.get('[data-testid="nav-page-triage"]').click();
+    cy.get('[data-testid="triage-war-room-view"]').should('be.visible');
+
+    cy.get('[data-testid="nav-page-insights"]').click();
+    cy.get('[data-testid="workspace-insights-view"]')
+      .should('be.visible')
+      .and('contain.text', 'Executive Workspace Insights');
   });
 });

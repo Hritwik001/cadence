@@ -9,6 +9,8 @@ export type Category = (typeof CATEGORIES)[number];
 
 export type ViewMode = 'board' | 'table';
 
+export type WorkspacePage = 'workboard' | 'my_issues' | 'triage' | 'insights';
+
 export type SortField = 'rank' | 'priority' | 'updatedAt' | 'key';
 export type SortDirection = 'asc' | 'desc';
 
@@ -81,13 +83,50 @@ export const ASSIGNEES = [
   'Maya Lin',
 ] as const;
 
+export type AssigneeName = (typeof ASSIGNEES)[number];
+
+export const ASSIGNEE_ROLES: Record<string, string> = {
+  'Ananya Rao': 'Staff Frontend Architect',
+  'Marcus Vance': 'Principal Distributed Systems',
+  'Elena Rostova': 'Staff Security Engineer',
+  'Devon Brooks': 'Senior Cloud Infrastructure',
+  'Kenji Takahashi': 'Staff Design Systems',
+  'Sarah Jenkins': 'Senior Platform API Engineer',
+  'Liam O’Connor': 'Staff Reliability Engineer',
+  'Priya Nair': 'Senior Product Frontend',
+  'Tomasz Kowalski': 'Core Database Architect',
+  'Maya Lin': 'Senior Edge & Identity Engineer',
+};
+
 export type FilteredIdsByStatus = Record<Status, string[]>;
+
+export interface AssigneeWorkloadStats {
+  assignee: string;
+  total: number;
+  backlog: number;
+  inProgress: number;
+  inReview: number;
+  done: number;
+  p0Count: number;
+  p1Count: number;
+}
+
+export interface WorkspaceStats {
+  totalIssues: number;
+  byStatus: Record<Status, number>;
+  byPriority: Record<Priority, number>;
+  byCategory: Record<Category, number>;
+  byAssignee: Record<string, AssigneeWorkloadStats>;
+  openP0Ids: string[];
+  openP0Count: number;
+}
 
 export interface FilterQueryResult {
   filteredIdsByStatus: FilteredIdsByStatus;
   allFilteredIds: string[];
   totalMatches: number;
   durationMs: number;
+  workspaceStats: WorkspaceStats;
 }
 
 export type WorkerRequest =

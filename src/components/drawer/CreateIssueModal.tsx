@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as Select from '@radix-ui/react-select';
 import { Check, ChevronDown, X } from 'lucide-react';
@@ -75,17 +75,36 @@ function ModalSelect<T extends string>({
 
 export const CreateIssueModal: React.FC = () => {
   const isOpen = useIssueStore((s) => s.isCreateModalOpen);
+  const createModalDefaults = useIssueStore((s) => s.createModalDefaults);
+  const currentUser = useIssueStore((s) => s.currentUser);
   const setOpen = useIssueStore((s) => s.setCreateModalOpen);
   const maxIssueNumber = useIssueStore((s) => s.maxIssueNumber);
   const createIssueOptimistic = useIssueStore((s) => s.createIssueOptimistic);
 
   const [title, setTitle] = useState<string>('');
   const [description, setDescription] = useState<string>('');
-  const [status, setStatus] = useState<Status>('backlog');
-  const [priority, setPriority] = useState<Priority>('P2');
+  const [status, setStatus] = useState<Status>(createModalDefaults.status);
+  const [priority, setPriority] = useState<Priority>(createModalDefaults.priority ?? 'P2');
   const [category, setCategory] = useState<Category>('Frontend');
-  const [assignee, setAssignee] = useState<string>(ASSIGNEES[0]);
+  const [assignee, setAssignee] = useState<string>(
+    createModalDefaults.assignee ?? currentUser,
+  );
   const [validationError, setValidationError] = useState<string>('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setStatus(createModalDefaults.status);
+      setPriority(createModalDefaults.priority ?? 'P2');
+      setAssignee(createModalDefaults.assignee ?? currentUser);
+      setValidationError('');
+    }
+  }, [
+    createModalDefaults.assignee,
+    createModalDefaults.priority,
+    createModalDefaults.status,
+    currentUser,
+    isOpen,
+  ]);
 
   const resetForm = () => {
     setTitle('');
@@ -93,7 +112,7 @@ export const CreateIssueModal: React.FC = () => {
     setStatus('backlog');
     setPriority('P2');
     setCategory('Frontend');
-    setAssignee(ASSIGNEES[0]);
+    setAssignee(currentUser);
     setValidationError('');
   };
 

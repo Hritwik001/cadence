@@ -167,6 +167,7 @@ export class IssueFilterWorkerClient {
       allFilteredIds: response.allFilteredIds,
       totalMatches: response.totalMatches,
       durationMs: response.durationMs,
+      workspaceStats: response.workspaceStats,
     });
   }
 }

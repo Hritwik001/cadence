@@ -1,4 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef } from 'react';
+import { BoardSummaryStrip } from './components/board/BoardSummaryStrip';
+import { SidebarNav } from './components/layout/SidebarNav';
 import { TelemetryPill } from './components/layout/TelemetryPill';
 import { TopHeader } from './components/layout/TopHeader';
 import { ToastViewport } from './components/ui/ToastViewport';
@@ -15,6 +17,21 @@ const KanbanBoard = lazy(async () => {
 const VirtualizedTable = lazy(async () => {
   const mod = await import('./components/table/VirtualizedTable');
   return { default: mod.VirtualizedTable };
+});
+
+const MyIssuesView = lazy(async () => {
+  const mod = await import('./components/views/MyIssuesView');
+  return { default: mod.MyIssuesView };
+});
+
+const TriageWarRoomView = lazy(async () => {
+  const mod = await import('./components/views/TriageWarRoomView');
+  return { default: mod.TriageWarRoomView };
+});
+
+const WorkspaceInsightsView = lazy(async () => {
+  const mod = await import('./components/views/WorkspaceInsightsView');
+  return { default: mod.WorkspaceInsightsView };
 });
 
 const IssueDetailDrawer = lazy(async () => {
@@ -43,6 +60,7 @@ export const App: React.FC = () => {
   const setCreateModalOpen = useIssueStore((s) => s.setCreateModalOpen);
   const isHydrating = useIssueStore((s) => s.isHydrating);
   const hydrationProgress = useIssueStore((s) => s.hydrationProgress);
+  const activePage = useIssueStore((s) => s.activePage);
   const viewMode = useIssueStore((s) => s.viewMode);
   const selectedIssueId = useIssueStore((s) => s.selectedIssueId);
   const isCreateModalOpen = useIssueStore((s) => s.isCreateModalOpen);
@@ -65,57 +83,79 @@ export const App: React.FC = () => {
       ? Math.round((hydrationProgress.loaded / hydrationProgress.total) * 100)
       : 0;
 
+  const renderActiveWorkspaceView = () => {
+    if (activePage === 'my_issues') {
+      return <MyIssuesView />;
+    }
+    if (activePage === 'triage') {
+      return <TriageWarRoomView />;
+    }
+    if (activePage === 'insights') {
+      return <WorkspaceInsightsView />;
+    }
+    return viewMode === 'board' ? <KanbanBoard /> : <VirtualizedTable />;
+  };
+
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-canvas text-primary">
-      <TopHeader
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        searchInputRef={searchInputRef}
-        onOpenCreateModal={() => setCreateModalOpen(true)}
-        telemetrySlot={<TelemetryPill />}
-      />
+    <div className="flex h-screen w-screen overflow-hidden bg-canvas text-primary">
+      <SidebarNav />
 
-      <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        {isHydrating ? (
-          <div
-            data-testid="hydration-loader"
-            className="flex flex-1 flex-col items-center justify-center gap-3 px-6"
-          >
-            <div className="flex w-full max-w-[340px] flex-col gap-2 rounded-xl border border-hairline bg-surface p-5">
-              <div className="flex items-center justify-between text-[12.5px]">
-                <span className="font-medium text-primary">
-                  {hydrationProgress.phase === 'seeding'
-                    ? 'Initializing 50,000-issue database'
-                    : 'Hydrating workspace index'}
-                </span>
-                <span className="font-mono text-[11.5px] text-muted">{progressPct}%</span>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <TopHeader
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          searchInputRef={searchInputRef}
+          onOpenCreateModal={() => setCreateModalOpen(true)}
+          telemetrySlot={<TelemetryPill />}
+        />
+
+        <main className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          {isHydrating ? (
+            <div
+              data-testid="hydration-loader"
+              className="flex flex-1 flex-col items-center justify-center gap-3 px-6"
+            >
+              <div className="elevated-card flex w-full max-w-[360px] flex-col gap-2.5 rounded-2xl border border-hairline bg-surface p-5">
+                <div className="flex items-center justify-between text-[12.5px]">
+                  <span className="font-semibold text-primary">
+                    {hydrationProgress.phase === 'seeding'
+                      ? 'Initializing 50,000-issue database'
+                      : 'Hydrating workspace index'}
+                  </span>
+                  <span className="font-mono text-[11.5px] text-accent">
+                    {progressPct}%
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-track">
+                  <div
+                    className="h-full bg-accent transition-all duration-150"
+                    style={{ width: `${Math.max(progressPct, 6)}%` }}
+                  />
+                </div>
+                <p className="font-mono text-[11px] text-muted">
+                  {hydrationProgress.loaded.toLocaleString()} /{' '}
+                  {hydrationProgress.total.toLocaleString()} issues indexed
+                </p>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-track">
-                <div
-                  className="h-full bg-accent transition-all duration-150"
-                  style={{ width: `${Math.max(progressPct, 6)}%` }}
-                />
-              </div>
-              <p className="font-mono text-[11px] text-muted">
-                {hydrationProgress.loaded.toLocaleString()} /{' '}
-                {hydrationProgress.total.toLocaleString()} issues indexed
-              </p>
             </div>
-          </div>
-        ) : (
-          <Suspense
-            fallback={
-              <div className="flex flex-1 items-center justify-center text-[12.5px] text-muted">
-                Loading workspace view…
-              </div>
-            }
-          >
-            {viewMode === 'board' ? <KanbanBoard /> : <VirtualizedTable />}
-          </Suspense>
-        )}
-      </main>
+          ) : (
+            <>
+              {activePage === 'workboard' && <BoardSummaryStrip />}
+              <Suspense
+                fallback={
+                  <div className="flex flex-1 items-center justify-center text-[12.5px] text-muted">
+                    Loading workspace view…
+                  </div>
+                }
+              >
+                {renderActiveWorkspaceView()}
+              </Suspense>
+            </>
+          )}
+        </main>
+      </div>
 
-      {/* Lazy-loaded Overlays (keeps initial entry JS well below <150 KB gzipped) */}
+      {/* Lazy-loaded Overlays */}
       {selectedIssueId !== null && (
         <Suspense fallback={null}>
           <IssueDetailDrawer />

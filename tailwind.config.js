@@ -9,6 +9,7 @@ export default {
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
+        sidebar: 'var(--bg-sidebar)',
         canvas: 'var(--bg-canvas)',
         track: 'var(--bg-track)',
         surface: 'var(--bg-surface)',
@@ -31,6 +32,8 @@ export default {
         },
       },
       boxShadow: {
+        card: 'var(--shadow-card)',
+        'card-hover': 'var(--shadow-card-hover)',
         drag: 'var(--shadow-drag)',
         popover: 'var(--shadow-popover)',
       },

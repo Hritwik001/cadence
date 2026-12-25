@@ -1,7 +1,18 @@
 import React from 'react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import * as Switch from '@radix-ui/react-switch';
 import * as Tooltip from '@radix-ui/react-tooltip';
-import { Columns3, List, Moon, Plus, Sun } from 'lucide-react';
+import {
+  ChevronDown,
+  Columns3,
+  Command,
+  LayoutGrid,
+  List,
+  Moon,
+  Plus,
+  Sun,
+} from 'lucide-react';
+import type { WorkspacePage } from '../../domain/types';
 import type { ThemeMode } from '../../hooks/useTheme';
 import { useIssueStore } from '../../store/useIssueStore';
 import { FilterBar } from './FilterBar';
@@ -14,6 +25,13 @@ interface TopHeaderProps {
   telemetrySlot?: React.ReactNode;
 }
 
+const PAGE_TITLES: Record<WorkspacePage, string> = {
+  workboard: 'Sprint Workboard',
+  my_issues: 'My Assigned Issues',
+  triage: 'P0 Incident War Room',
+  insights: 'Workspace Insights',
+};
+
 export const TopHeader: React.FC<TopHeaderProps> = ({
   theme,
   onToggleTheme,
@@ -21,44 +39,73 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onOpenCreateModal,
   telemetrySlot,
 }) => {
+  const activePage = useIssueStore((s) => s.activePage);
+  const setActivePage = useIssueStore((s) => s.setActivePage);
   const viewMode = useIssueStore((s) => s.viewMode);
   const setViewMode = useIssueStore((s) => s.setViewMode);
+  const showSummaryStrip = useIssueStore((s) => s.showSummaryStrip);
+  const toggleSummaryStrip = useIssueStore((s) => s.toggleSummaryStrip);
+  const setCommandPaletteOpen = useIssueStore((s) => s.setCommandPaletteOpen);
   const simulateFailure = useIssueStore((s) => s.simulateFailure);
   const setSimulateFailure = useIssueStore((s) => s.setSimulateFailure);
-  const lastWorkerDurationMs = useIssueStore((s) => s.lastWorkerDurationMs);
-  const totalMatches = useIssueStore((s) => s.totalMatches);
 
   return (
     <Tooltip.Provider delayDuration={220}>
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-hairline bg-canvas/95 px-4 backdrop-blur-sm">
-        {/* Left: Brand + Segmented View Switcher */}
-        <div className="flex items-center gap-3.5">
-          <div className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="flex h-6 w-6 items-center justify-center rounded-md border border-hairline-strong bg-surface shadow-2xs"
-            >
-              <span className="h-2.5 w-2.5 rounded-[2px] bg-accent" />
-            </span>
-            <span className="text-[14px] font-semibold tracking-tight text-primary">
-              Cadence
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-hairline bg-surface/90 px-4 backdrop-blur-md">
+        {/* Left: Context Breadcrumb + Segmented View Switcher */}
+        <div className="flex items-center gap-3">
+          {/* Mobile Page Switcher (visible below md where SidebarNav collapses) */}
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <button
+                type="button"
+                className="calm-transition inline-flex h-8 items-center gap-1.5 rounded-md border border-hairline bg-canvas px-2.5 text-[12.5px] font-semibold text-primary md:hidden"
+              >
+                <span>{PAGE_TITLES[activePage]}</span>
+                <ChevronDown className="h-3.5 w-3.5 text-muted" strokeWidth={1.75} />
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="start"
+                sideOffset={6}
+                className="z-50 min-w-[190px] rounded-xl border border-hairline bg-surface p-1 shadow-popover md:hidden"
+              >
+                {(['workboard', 'my_issues', 'triage', 'insights'] as const).map((page) => (
+                  <DropdownMenu.Item
+                    key={page}
+                    onSelect={() => setActivePage(page)}
+                    className="calm-transition cursor-pointer rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-primary outline-none hover:bg-track"
+                  >
+                    {PAGE_TITLES[page]}
+                  </DropdownMenu.Item>
+                ))}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+
+          {/* Desktop Active Page Breadcrumb */}
+          <div className="hidden items-center gap-2 md:flex">
+            <span className="text-[12.5px] font-semibold tracking-tight text-primary">
+              {PAGE_TITLES[activePage]}
             </span>
           </div>
 
-          <div className="h-4 w-px bg-hairline" aria-hidden="true" />
+          <div className="hidden h-4 w-px bg-hairline md:block" aria-hidden="true" />
 
+          {/* Segmented View Switcher (Board | Table) */}
           <div
             role="group"
             aria-label="Workspace view switcher"
-            className="inline-flex h-8 items-center rounded-md border border-hairline bg-track p-0.5"
+            className="inline-flex h-8 items-center rounded-lg border border-hairline bg-track p-0.5"
           >
             <button
               type="button"
               onClick={() => setViewMode('board')}
-              aria-pressed={viewMode === 'board'}
+              aria-pressed={activePage === 'workboard' && viewMode === 'board'}
               data-testid="view-switch-board"
-              className={`calm-transition inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 text-[12px] font-medium ${
-                viewMode === 'board'
+              className={`calm-transition inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium ${
+                activePage === 'workboard' && viewMode === 'board'
                   ? 'bg-surface text-primary shadow-2xs'
                   : 'text-secondary hover:text-primary'
               }`}
@@ -69,10 +116,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              aria-pressed={viewMode === 'table'}
+              aria-pressed={activePage === 'workboard' && viewMode === 'table'}
               data-testid="view-switch-table"
-              className={`calm-transition inline-flex h-7 items-center gap-1.5 rounded-[5px] px-2.5 text-[12px] font-medium ${
-                viewMode === 'table'
+              className={`calm-transition inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium ${
+                activePage === 'workboard' && viewMode === 'table'
                   ? 'bg-surface text-primary shadow-2xs'
                   : 'text-secondary hover:text-primary'
               }`}
@@ -81,20 +128,60 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               <span>Table</span>
             </button>
           </div>
+
+          {activePage === 'workboard' && (
+            <Tooltip.Root>
+              <Tooltip.Trigger asChild>
+                <button
+                  type="button"
+                  onClick={toggleSummaryStrip}
+                  aria-pressed={showSummaryStrip}
+                  aria-label="Toggle pipeline KPI summary strip"
+                  className={`calm-transition hidden h-8 w-8 items-center justify-center rounded-md border lg:inline-flex ${
+                    showSummaryStrip
+                      ? 'border-accent/35 bg-accent-subtle text-accent'
+                      : 'border-hairline bg-canvas text-muted hover:text-primary'
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" strokeWidth={1.75} />
+                </button>
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Content
+                  side="bottom"
+                  sideOffset={6}
+                  className="z-50 rounded-md border border-hairline bg-surface px-2.5 py-1 text-[11px] text-secondary shadow-popover"
+                >
+                  {showSummaryStrip ? 'Hide KPI summary bar' : 'Show KPI summary bar'}
+                </Tooltip.Content>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+          )}
         </div>
 
         {/* Center: Search + JQL + Filter Facets */}
         <FilterBar searchInputRef={searchInputRef} />
 
-        {/* Right: Failure Switch + Telemetry + Theme + New Issue */}
-        <div className="flex items-center gap-2.5">
+        {/* Right: Command Palette + Failure Switch + Telemetry + Theme + New Issue */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCommandPaletteOpen(true)}
+            aria-label="Open Command Palette"
+            title="Command Palette (Ctrl+K / Cmd+K)"
+            className="calm-transition hidden h-8 items-center gap-1 rounded-md border border-hairline bg-canvas px-2 font-mono text-[11px] text-muted hover:border-hairline-strong hover:text-primary 2xl:inline-flex"
+          >
+            <Command className="h-3 w-3" strokeWidth={1.75} />
+            <span>K</span>
+          </button>
+
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
               <div
                 className={`calm-transition hidden h-8 items-center gap-2 rounded-md border px-2.5 sm:inline-flex ${
                   simulateFailure
                     ? 'border-priority-p0/40 bg-priority-p0/5 text-priority-p0'
-                    : 'border-hairline bg-surface text-secondary'
+                    : 'border-hairline bg-canvas text-secondary'
                 }`}
               >
                 <label
@@ -134,25 +221,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             </Tooltip.Portal>
           </Tooltip.Root>
 
-          {telemetrySlot ?? (
-            <div
-              data-testid="telemetry-pill"
-              className="hidden h-8 items-center gap-1.5 rounded-md border border-hairline bg-surface px-2.5 font-mono text-[11px] text-secondary xl:inline-flex"
-              title="Off-main-thread Web Worker filter & sort metrics"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              <span>{totalMatches.toLocaleString()} issues</span>
-              <span className="text-muted">·</span>
-              <span>{lastWorkerDurationMs}ms worker</span>
-            </div>
-          )}
+          {telemetrySlot}
 
           <button
             type="button"
             onClick={onToggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             data-testid="theme-toggle-button"
-            className="calm-transition inline-flex h-8 w-8 items-center justify-center rounded-md border border-hairline bg-surface text-secondary hover:border-hairline-strong hover:text-primary"
+            className="calm-transition inline-flex h-8 w-8 items-center justify-center rounded-md border border-hairline bg-canvas text-secondary hover:border-hairline-strong hover:text-primary"
           >
             {theme === 'dark' ? (
               <Sun className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -165,7 +241,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             type="button"
             onClick={onOpenCreateModal}
             data-testid="new-issue-button"
-            className="calm-transition inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-[12.5px] font-medium text-white hover:bg-accent-hover"
+            className="calm-transition inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-[12.5px] font-medium text-white shadow-2xs hover:bg-accent-hover"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={2} />
             <span>New Issue</span>

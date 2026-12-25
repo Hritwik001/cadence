@@ -51,7 +51,6 @@ export function useKeyboardShortcuts(
         return;
       }
 
-      // Ignore single-character shortcuts while typing inside form fields or when modifier keys are held
       if (
         isEditableElement(event.target) ||
         event.metaKey ||
@@ -62,7 +61,6 @@ export function useKeyboardShortcuts(
       }
 
       const state = useIssueStore.getState();
-      // Also disable single-key background shortcuts while a modal/palette is open
       if (state.isCommandPaletteOpen || state.isCreateModalOpen) {
         return;
       }
@@ -80,6 +78,21 @@ export function useKeyboardShortcuts(
       } else if (lowerKey === 'c') {
         event.preventDefault();
         state.setCreateModalOpen(true);
+      } else if (key === '[') {
+        event.preventDefault();
+        state.toggleSidebar();
+      } else if (key === '1') {
+        event.preventDefault();
+        state.setActivePage('workboard');
+      } else if (key === '2') {
+        event.preventDefault();
+        state.setActivePage('my_issues');
+      } else if (key === '3') {
+        event.preventDefault();
+        state.setActivePage('triage');
+      } else if (key === '4') {
+        event.preventDefault();
+        state.setActivePage('insights');
       }
     };
 

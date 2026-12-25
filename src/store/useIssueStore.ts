@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { compareRanks, generateRankBetween } from '../domain/fractionalIndex';
-import { STATUS_LABELS } from '../domain/types';
+import { ASSIGNEES, STATUS_LABELS } from '../domain/types';
 import type {
   Category,
   FilteredIdsByStatus,
@@ -12,11 +12,14 @@ import type {
   SortState,
   Status,
   ViewMode,
+  WorkspacePage,
+  WorkspaceStats,
 } from '../domain/types';
 import type { HydrationProgress } from '../services/db';
 import { mockCloudApi } from '../services/mockCloudApi';
 import { tabSync } from '../services/tabSync';
 import type { TabSyncMessage } from '../services/tabSync';
+import { createEmptyWorkspaceStats } from '../workers/issueFilterLogic';
 import { StaleWorkerRequestError, workerClient } from '../workers/workerClient';
 
 export const DEFAULT_FILTERS: FilterState = {
@@ -37,6 +40,21 @@ const EMPTY_BY_STATUS: FilteredIdsByStatus = {
   in_review: [],
   done: [],
 };
+
+const CURRENT_USER_STORAGE_KEY = 'cadence-active-user';
+
+function readInitialCurrentUser(): string {
+  if (typeof window === 'undefined') return ASSIGNEES[0];
+  try {
+    const stored = window.localStorage.getItem(CURRENT_USER_STORAGE_KEY);
+    if (stored && (ASSIGNEES as readonly string[]).includes(stored)) {
+      return stored;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return ASSIGNEES[0];
+}
 
 export interface ToastNotice {
   id: string;
@@ -70,10 +88,21 @@ export interface IssueStoreState {
   filteredIdsByStatus: FilteredIdsByStatus;
   allFilteredIds: string[];
   totalMatches: number;
+  workspaceStats: WorkspaceStats;
+
+  activePage: WorkspacePage;
+  currentUser: string;
+  isSidebarCollapsed: boolean;
+  showSummaryStrip: boolean;
 
   viewMode: ViewMode;
   selectedIssueId: string | null;
   isCreateModalOpen: boolean;
+  createModalDefaults: {
+    status: Status;
+    assignee?: string;
+    priority?: Priority;
+  };
   isCommandPaletteOpen: boolean;
   filters: FilterState;
   sort: SortState;
@@ -91,12 +120,21 @@ export interface IssueStoreState {
 
   hydrateWorkspace: () => Promise<void>;
   resetDataset: () => Promise<void>;
+  setActivePage: (page: WorkspacePage) => void;
+  setCurrentUser: (userName: string) => void;
+  toggleSidebar: () => void;
+  toggleSummaryStrip: () => void;
+
   setViewMode: (mode: ViewMode) => void;
   selectIssue: (issueId: string | null) => void;
-  setCreateModalOpen: (open: boolean) => void;
+  setCreateModalOpen: (
+    open: boolean,
+    defaults?: { status?: Status; assignee?: string; priority?: Priority },
+  ) => void;
   setCommandPaletteOpen: (open: boolean) => void;
 
   setSearchQuery: (query: string) => Promise<void>;
+  navigateToFilteredWorkboard: (nextFilters: Partial<FilterState>) => Promise<void>;
   togglePriorityFilter: (priority: Priority) => Promise<void>;
   toggleCategoryFilter: (category: Category) => Promise<void>;
   toggleAssigneeFilter: (assignee: string) => Promise<void>;
@@ -139,11 +177,6 @@ function toggleArrayItem<T>(items: readonly T[], value: T): T[] {
   return items.includes(value) ? items.filter((item) => item !== value) : [...items, value];
 }
 
-/**
- * Synchronously repositions an issue ID inside `filteredIdsByStatus` by rank order
- * so 0ms optimistic drag-and-drop and status transitions never flash for 1 frame
- * while the off-main-thread Web Worker recomputes full facet matches.
- */
 function syncUpdateFilteredByStatus(
   current: FilteredIdsByStatus,
   byId: Record<string, Issue>,
@@ -165,7 +198,6 @@ function syncUpdateFilteredByStatus(
     (id) => id !== updatedIssue.id,
   );
 
-  // Binary search insertion point by lexicographical rank
   let low = 0;
   let high = targetListWithoutId.length;
   while (low < high) {
@@ -215,6 +247,13 @@ function buildRollbackMessage(previous: Issue, attempted: Issue): string {
   return `Sync failed — reverted ${previous.key} changes`;
 }
 
+const PAGE_NAMES: Record<WorkspacePage, string> = {
+  workboard: 'Workboard',
+  my_issues: 'My Issues',
+  triage: 'P0 War Room',
+  insights: 'Workspace Insights',
+};
+
 let toastSequence = 0;
 
 export const useIssueStore = create<IssueStoreState>((set, get) => {
@@ -224,6 +263,7 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
       allFilteredIds: result.allFilteredIds,
       totalMatches: result.totalMatches,
       lastWorkerDurationMs: result.durationMs,
+      workspaceStats: result.workspaceStats,
       liveAnnouncement:
         announcement ??
         `Showing ${result.totalMatches.toLocaleString()} of ${state.totalIssueCount.toLocaleString()} issues`,
@@ -290,10 +330,17 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
     filteredIdsByStatus: EMPTY_BY_STATUS,
     allFilteredIds: [],
     totalMatches: 0,
+    workspaceStats: createEmptyWorkspaceStats(),
+
+    activePage: 'workboard',
+    currentUser: readInitialCurrentUser(),
+    isSidebarCollapsed: false,
+    showSummaryStrip: true,
 
     viewMode: 'board',
     selectedIssueId: null,
     isCreateModalOpen: false,
+    createModalDefaults: { status: 'backlog' },
     isCommandPaletteOpen: false,
     filters: DEFAULT_FILTERS,
     sort: DEFAULT_SORT,
@@ -348,6 +395,7 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
           allFilteredIds: queryResult.allFilteredIds,
           totalMatches: queryResult.totalMatches,
           lastWorkerDurationMs: queryResult.durationMs,
+          workspaceStats: queryResult.workspaceStats,
           isHydrating: false,
           dbStatus: 'ready',
           liveAnnouncement: `Loaded ${issues.length.toLocaleString()} workspace issues`,
@@ -385,6 +433,7 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
           allFilteredIds: queryResult.allFilteredIds,
           totalMatches: queryResult.totalMatches,
           lastWorkerDurationMs: queryResult.durationMs,
+          workspaceStats: queryResult.workspaceStats,
           isHydrating: false,
           dbStatus: 'ready',
           liveAnnouncement: 'Reset workspace to 50,000 baseline issues',
@@ -396,8 +445,36 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
       }
     },
 
+    setActivePage: (page) => {
+      set({
+        activePage: page,
+        liveAnnouncement: `Navigated to ${PAGE_NAMES[page]}`,
+      });
+    },
+
+    setCurrentUser: (userName) => {
+      set({
+        currentUser: userName,
+        liveAnnouncement: `Viewing workspace as ${userName}`,
+      });
+      try {
+        window.localStorage.setItem(CURRENT_USER_STORAGE_KEY, userName);
+      } catch {
+        // Ignore storage errors
+      }
+    },
+
+    toggleSidebar: () => {
+      set((s) => ({ isSidebarCollapsed: !s.isSidebarCollapsed }));
+    },
+
+    toggleSummaryStrip: () => {
+      set((s) => ({ showSummaryStrip: !s.showSummaryStrip }));
+    },
+
     setViewMode: (mode) => {
       set({
+        activePage: 'workboard',
         viewMode: mode,
         liveAnnouncement: `Switched to ${mode === 'board' ? 'Board' : 'Table'} view`,
       });
@@ -407,8 +484,20 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
       set({ selectedIssueId: issueId });
     },
 
-    setCreateModalOpen: (open) => {
-      set({ isCreateModalOpen: open });
+    setCreateModalOpen: (open, defaults) => {
+      set((s) => ({
+        isCreateModalOpen: open,
+        createModalDefaults: open
+          ? {
+              status: defaults?.status ?? 'backlog',
+              assignee:
+                defaults?.assignee ??
+                (s.activePage === 'my_issues' ? s.currentUser : undefined),
+              priority:
+                defaults?.priority ?? (s.activePage === 'triage' ? 'P0' : undefined),
+            }
+          : { status: 'backlog' },
+      }));
     },
 
     setCommandPaletteOpen: (open) => {
@@ -418,6 +507,18 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
     setSearchQuery: async (query) => {
       const nextFilters: FilterState = { ...get().filters, query };
       set({ filters: nextFilters });
+      await runWorkerQuery(nextFilters, get().sort);
+    },
+
+    navigateToFilteredWorkboard: async (partialFilters) => {
+      const nextFilters: FilterState = {
+        ...DEFAULT_FILTERS,
+        ...partialFilters,
+      };
+      set({
+        activePage: 'workboard',
+        filters: nextFilters,
+      });
       await runWorkerQuery(nextFilters, get().sort);
     },
 
@@ -491,7 +592,6 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
         updatedAt: Date.now(),
       };
 
-      // 1. Immediate 0ms synchronous optimistic update in Zustand
       set((state) => {
         const nextById = { ...state.byId, [issueId]: updatedIssue };
         const nextByStatus = syncUpdateFilteredByStatus(
@@ -508,13 +608,11 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
         };
       });
 
-      // Keep off-main-thread Worker mirror synchronously queued
       void syncWorkerUpsert(
         updatedIssue,
         `Updated ${updatedIssue.key} to ${STATUS_LABELS[updatedIssue.status]}`,
       );
 
-      // 2. Simulated Cloud API round-trip (280–360ms)
       try {
         const { simulateFailure, apiLatencyMs } = get();
         const confirmed = await mockCloudApi.updateIssue(updatedIssue, {
@@ -529,7 +627,6 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
         tabSync.broadcastUpsert(confirmed);
         return true;
       } catch {
-        // 3. Atomic Rollback to snapshot `previousIssue`
         const rollbackTitle = buildRollbackMessage(previousIssue, updatedIssue);
 
         set((state) => {
@@ -575,17 +672,14 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
       const prevRank = prevIssueId ? state.byId[prevIssueId]?.rank : undefined;
       let nextRank = nextIssueId ? state.byId[nextIssueId]?.rank : undefined;
 
-      // Defensive safeguard: ensure strictly prevRank < nextRank
       if (prevRank !== undefined && nextRank !== undefined && prevRank >= nextRank) {
         nextRank = undefined;
       }
 
-      // If dropping into an empty filtered column, prepend cleanly before any existing hidden item
       if (prevRank === undefined && nextRank === undefined) {
         nextRank = findFirstRankInStatus(state.byId, targetStatus);
       }
 
-      // Skip no-op drop when neither status nor relative rank bounds require change
       if (
         activeIssue.status === targetStatus &&
         (prevRank === undefined || compareRanks(prevRank, activeIssue.rank) < 0) &&
@@ -626,7 +720,6 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
         updatedAt: now,
       };
 
-      // 1. Optimistic insertion
       set((prev) => {
         const nextById = { ...prev.byId, [newIssue.id]: newIssue };
         const nextByStatus = syncUpdateFilteredByStatus(
@@ -651,7 +744,6 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
         `Created ${newIssue.key} in ${STATUS_LABELS[newIssue.status]}`,
       );
 
-      // 2. Cloud confirmation
       try {
         const { simulateFailure, apiLatencyMs } = get();
         const confirmed = await mockCloudApi.createIssue(newIssue, {
@@ -666,7 +758,6 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
         tabSync.broadcastUpsert(confirmed);
         return confirmed;
       } catch {
-        // 3. Atomic Rollback of optimistic creation
         const rollbackTitle = `Sync failed — rolled back creation of ${newIssue.key}`;
 
         set((prev) => {
@@ -718,7 +809,6 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
       const snapshot = get().byId[issueId];
       if (!snapshot) return false;
 
-      // 1. Immediate 0ms synchronous optimistic removal
       set((prev) => {
         const nextById = { ...prev.byId };
         delete nextById[issueId];
@@ -751,7 +841,6 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
 
       void syncWorkerDelete(issueId, `Deleted ${snapshot.key}`);
 
-      // 2. Simulated Cloud API deletion round-trip
       try {
         const { simulateFailure, apiLatencyMs } = get();
         await mockCloudApi.deleteIssue(snapshot.key, {
@@ -770,7 +859,6 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
         });
         return true;
       } catch {
-        // 3. Atomic Rollback — restore deleted issue to exact rank & status
         const rollbackTitle = `Sync failed — restored ${snapshot.key} to ${STATUS_LABELS[snapshot.status]}`;
 
         set((prev) => {
