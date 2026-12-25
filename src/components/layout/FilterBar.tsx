@@ -24,9 +24,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({ searchInputRef }) => {
     filters.assignees.length > 0;
 
   return (
-    <div className="flex flex-1 items-center justify-center gap-2 px-3">
+    <div className="order-3 flex w-full basis-full items-center gap-1.5 overflow-x-auto md:order-2 md:w-auto md:basis-auto md:flex-1 md:justify-center md:gap-2 md:overflow-visible md:px-3">
       {/* Search & JQL Input */}
-      <div className="relative w-full max-w-[420px]">
+      <div className="relative min-w-[175px] flex-1 md:w-full md:max-w-[420px]">
         <Search
           className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
           strokeWidth={1.75}
@@ -38,10 +38,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({ searchInputRef }) => {
           onChange={(e) => {
             void setSearchQuery(e.target.value);
           }}
-          placeholder="Search 50,000 issues or use priority:P0 status:done..."
+          placeholder="Search 50k issues or priority:P0..."
           aria-label="Search issues or filter with JQL tokens"
           data-testid="global-search-input"
-          className="calm-transition h-8 w-full rounded-md border border-hairline bg-surface pl-8 pr-12 text-[12.5px] text-primary placeholder:text-muted hover:border-hairline-strong focus:border-accent focus:outline-none"
+          className="calm-transition h-8 w-full rounded-md border border-hairline bg-surface pl-8 pr-8 text-[12.5px] text-primary placeholder:text-muted hover:border-hairline-strong focus:border-accent focus:outline-none md:pr-12"
         />
         {filters.query.length > 0 ? (
           <button
@@ -56,18 +56,18 @@ export const FilterBar: React.FC<FilterBarProps> = ({ searchInputRef }) => {
             <X className="h-3.5 w-3.5" strokeWidth={1.75} />
           </button>
         ) : (
-          <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border border-hairline bg-track px-1.5 py-0.5 font-mono text-[10px] text-muted">
+          <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-hairline bg-track px-1.5 py-0.5 font-mono text-[10px] text-muted md:inline-block">
             /
           </kbd>
         )}
       </div>
 
-      {/* Priority Facet Trigger */}
+      {/* Priority Facet Trigger (visible on mobile & desktop) */}
       <DropdownMenu.Root>
         <DropdownMenu.Trigger asChild>
           <button
             type="button"
-            className={`calm-transition hidden h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium md:inline-flex ${
+            className={`calm-transition inline-flex h-8 shrink-0 items-center gap-1 rounded-md border px-2 text-[11.5px] font-medium md:gap-1.5 md:px-2.5 md:text-[12px] ${
               filters.priorities.length > 0
                 ? 'border-accent/40 bg-accent-subtle text-primary'
                 : 'border-hairline bg-surface text-secondary hover:border-hairline-strong hover:text-primary'
@@ -118,7 +118,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({ searchInputRef }) => {
         <DropdownMenu.Trigger asChild>
           <button
             type="button"
-            className={`calm-transition hidden h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium lg:inline-flex ${
+            className={`calm-transition inline-flex h-8 shrink-0 items-center gap-1 rounded-md border px-2 text-[11.5px] font-medium sm:inline-flex md:hidden lg:inline-flex md:gap-1.5 md:px-2.5 md:text-[12px] ${
               filters.categories.length > 0
                 ? 'border-accent/40 bg-accent-subtle text-primary'
                 : 'border-hairline bg-surface text-secondary hover:border-hairline-strong hover:text-primary'
@@ -166,7 +166,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({ searchInputRef }) => {
         <DropdownMenu.Trigger asChild>
           <button
             type="button"
-            className={`calm-transition hidden h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium xl:inline-flex ${
+            className={`calm-transition hidden h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium xl:inline-flex ${
               filters.assignees.length > 0
                 ? 'border-accent/40 bg-accent-subtle text-primary'
                 : 'border-hairline bg-surface text-secondary hover:border-hairline-strong hover:text-primary'

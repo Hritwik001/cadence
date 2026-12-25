@@ -55,10 +55,10 @@ export const WelcomePortal: React.FC<WelcomePortalProps> = ({ theme, onToggleThe
   return (
     <div
       data-testid="welcome-portal"
-      className="cadence-scroll relative flex h-screen w-screen flex-col justify-between overflow-y-auto bg-canvas text-primary"
+      className="cadence-scroll relative flex h-[100dvh] w-screen flex-col justify-between overflow-y-auto bg-canvas text-primary"
     >
       {/* Subtle Top Architectural Hairline & Theme Control */}
-      <header className="mx-auto flex w-full max-w-[1120px] items-center justify-between px-6 py-5">
+      <header className="mx-auto flex w-full max-w-[1120px] items-center justify-between px-4 py-4 sm:px-6 sm:py-5">
         <div className="flex items-center gap-2.5">
           <span
             aria-hidden="true"
@@ -116,16 +116,16 @@ export const WelcomePortal: React.FC<WelcomePortalProps> = ({ theme, onToggleThe
       </header>
 
       {/* Center Executive Welcome Card & Persona Entry */}
-      <main className="page-enter mx-auto flex w-full max-w-[1040px] flex-1 flex-col justify-center px-6 py-6">
-        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+      <main className="page-enter mx-auto flex w-full max-w-[1040px] flex-1 flex-col justify-center px-4 py-3 sm:px-6 sm:py-6">
+        <div className="grid grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-8">
           {/* Left Column: Value Proposition & Architecture Pillars (7 cols) */}
-          <div className="flex flex-col gap-5 lg:col-span-7">
-            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-accent/25 bg-accent-subtle px-3 py-1 text-[11.5px] font-medium text-accent">
+          <div className="flex flex-col gap-4 sm:gap-5 lg:col-span-7">
+            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-accent/25 bg-accent-subtle px-3 py-1 text-[11px] font-medium text-accent sm:text-[11.5px]">
               <Zap className="h-3.5 w-3.5" strokeWidth={2} />
               <span>50,000-Issue Local-First Cloud Workboard</span>
             </div>
 
-            <h1 className="text-[30px] font-semibold leading-[1.16] tracking-tight text-primary sm:text-[38px]">
+            <h1 className="text-[24px] font-semibold leading-[1.18] tracking-tight text-primary sm:text-[34px] lg:text-[38px]">
               Calm, 60-FPS engineering execution at enterprise scale.
             </h1>
 

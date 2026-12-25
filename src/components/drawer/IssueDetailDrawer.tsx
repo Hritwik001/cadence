@@ -284,7 +284,7 @@ export const IssueDetailDrawer: React.FC = () => {
                 </div>
 
                 {/* Structured Metadata Grid */}
-                <div className="grid grid-cols-2 gap-3.5 rounded-xl border border-hairline bg-track/50 p-3.5">
+                <div className="grid grid-cols-1 gap-3 rounded-xl border border-hairline bg-track/50 p-3.5 sm:grid-cols-2 sm:gap-3.5">
                   <DrawerSelectField<Status>
                     label="Status"
                     value={issue.status}
@@ -394,7 +394,7 @@ export const IssueDetailDrawer: React.FC = () => {
               </div>
 
               {/* Footer Audit Timestamps & Fractional Rank */}
-              <div className="flex shrink-0 items-center justify-between border-t border-hairline bg-track/40 px-5 py-3 text-[11px] text-muted">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-t border-hairline bg-track/40 px-4 py-2.5 text-[10.5px] text-muted sm:px-5 sm:py-3 sm:text-[11px]">
                 <div className="flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5" strokeWidth={1.5} />
                   <span>Updated {TIMESTAMP_FORMATTER.format(issue.updatedAt)}</span>

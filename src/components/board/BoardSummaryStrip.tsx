@@ -34,13 +34,13 @@ export const BoardSummaryStrip: React.FC = () => {
     <section
       aria-label="Workspace pipeline summary"
       data-testid="board-summary-strip"
-      className="grid shrink-0 grid-cols-2 gap-3 border-b border-hairline bg-canvas/70 px-5 py-3 lg:grid-cols-5"
+      className="cadence-scroll flex shrink-0 snap-x gap-2.5 overflow-x-auto border-b border-hairline bg-canvas/70 px-3 py-2.5 md:grid md:grid-cols-5 md:gap-3 md:overflow-visible md:px-5 md:py-3"
     >
       {/* 1. Backlog Scope */}
       <button
         type="button"
         onClick={() => toggleQuickStatusJql('status:backlog')}
-        className={`calm-transition elevated-card flex flex-col gap-1 rounded-xl border p-3 text-left ${
+        className={`calm-transition elevated-card flex min-w-[154px] shrink-0 snap-start flex-col gap-1 rounded-xl border p-2.5 text-left md:min-w-0 md:p-3 ${
           filters.query.trim() === 'status:backlog'
             ? 'border-accent bg-accent-subtle/40'
             : 'border-hairline bg-surface hover:border-hairline-strong'
@@ -62,7 +62,7 @@ export const BoardSummaryStrip: React.FC = () => {
       <button
         type="button"
         onClick={() => toggleQuickStatusJql('status:in_progress')}
-        className={`calm-transition elevated-card flex flex-col gap-1 rounded-xl border p-3 text-left ${
+        className={`calm-transition elevated-card flex min-w-[158px] shrink-0 snap-start flex-col gap-1 rounded-xl border p-2.5 text-left md:min-w-0 md:p-3 ${
           filters.query.trim() === 'status:in_progress'
             ? 'border-accent bg-accent-subtle/40'
             : 'border-hairline bg-surface hover:border-hairline-strong'
@@ -86,7 +86,7 @@ export const BoardSummaryStrip: React.FC = () => {
       <button
         type="button"
         onClick={() => toggleQuickStatusJql('status:in_review')}
-        className={`calm-transition elevated-card flex flex-col gap-1 rounded-xl border p-3 text-left ${
+        className={`calm-transition elevated-card flex min-w-[154px] shrink-0 snap-start flex-col gap-1 rounded-xl border p-2.5 text-left md:min-w-0 md:p-3 ${
           filters.query.trim() === 'status:in_review'
             ? 'border-accent bg-accent-subtle/40'
             : 'border-hairline bg-surface hover:border-hairline-strong'
@@ -110,7 +110,7 @@ export const BoardSummaryStrip: React.FC = () => {
       <button
         type="button"
         onClick={() => toggleQuickStatusJql('status:done')}
-        className={`calm-transition elevated-card flex flex-col gap-1 rounded-xl border p-3 text-left ${
+        className={`calm-transition elevated-card flex min-w-[164px] shrink-0 snap-start flex-col gap-1 rounded-xl border p-2.5 text-left md:min-w-0 md:p-3 ${
           filters.query.trim() === 'status:done'
             ? 'border-accent bg-accent-subtle/40'
             : 'border-hairline bg-surface hover:border-hairline-strong'
@@ -142,7 +142,7 @@ export const BoardSummaryStrip: React.FC = () => {
       <button
         type="button"
         onClick={() => setActivePage('triage')}
-        className="calm-transition elevated-card col-span-2 flex flex-col gap-1 rounded-xl border border-priority-p0/25 bg-surface p-3 text-left hover:border-priority-p0/50 lg:col-span-1"
+        className="calm-transition elevated-card flex min-w-[162px] shrink-0 snap-start flex-col gap-1 rounded-xl border border-priority-p0/25 bg-surface p-2.5 text-left hover:border-priority-p0/50 md:min-w-0 md:p-3"
       >
         <div className="flex items-center justify-between text-[11px] font-medium text-muted">
           <span className="flex items-center gap-1.5 text-priority-p0">

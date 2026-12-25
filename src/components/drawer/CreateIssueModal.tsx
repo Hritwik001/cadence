@@ -153,7 +153,7 @@ export const CreateIssueModal: React.FC = () => {
         <Dialog.Content
           data-testid="create-issue-modal"
           aria-describedby={undefined}
-          className="modal-enter fixed left-1/2 top-1/2 z-[55] w-[calc(100vw-2rem)] max-w-[500px] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-hairline bg-surface text-primary shadow-popover outline-none"
+          className="modal-enter cadence-scroll fixed left-1/2 top-1/2 z-[55] max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-[500px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-hairline bg-surface text-primary shadow-popover outline-none"
         >
           <div className="flex items-center justify-between border-b border-hairline px-5 py-3.5">
             <div className="flex items-center gap-2">
@@ -219,7 +219,7 @@ export const CreateIssueModal: React.FC = () => {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <ModalSelect<Status>
                 label="Status"
                 value={status}

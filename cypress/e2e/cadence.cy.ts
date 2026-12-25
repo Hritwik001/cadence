@@ -135,5 +135,13 @@ describe('Cadence — 50,000-Issue Enterprise Cloud Workboard E2E', () => {
     cy.get('[data-testid="workspace-insights-view"]')
       .should('be.visible')
       .and('contain.text', 'Executive Workspace Insights');
+
+    // 6. Verify Mobile Viewport (390x844 iPhone) Responsive Navigation Drawer & Bottom Tab Bar
+    cy.viewport(390, 844);
+    cy.get('[data-testid="mobile-bottom-nav"]').should('be.visible');
+    cy.get('[data-testid="mobile-menu-button"]').should('be.visible').click();
+    cy.get('[data-testid="mobile-nav-drawer"]').should('be.visible');
+    cy.contains('[data-testid="mobile-nav-drawer"] button', 'Workboard').click();
+    cy.get('[data-testid="kanban-board-view"]').should('be.visible');
   });
 });

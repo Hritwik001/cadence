@@ -158,7 +158,7 @@ export const KanbanBoard: React.FC = () => {
     >
       <div
         data-testid="kanban-board-view"
-        className="cadence-scroll flex h-full w-full flex-1 gap-5 overflow-x-auto overflow-y-hidden p-5"
+        className="cadence-scroll flex h-full w-full flex-1 snap-x snap-mandatory gap-3 overflow-x-auto overflow-y-hidden p-3 md:snap-none md:gap-5 md:p-5"
       >
         {STATUSES.map((status) => (
           <VirtualizedColumn key={status} status={status} activeDragId={activeDragId} />

@@ -1,14 +1,13 @@
-import React from 'react';
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import React, { useState } from 'react';
 import * as Switch from '@radix-ui/react-switch';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import {
-  ChevronDown,
   Columns3,
   Command,
   LayoutGrid,
   List,
   LogOut,
+  Menu,
   Moon,
   PanelLeftOpen,
   Plus,
@@ -18,6 +17,7 @@ import type { WorkspacePage } from '../../domain/types';
 import type { ThemeMode } from '../../hooks/useTheme';
 import { useIssueStore } from '../../store/useIssueStore';
 import { FilterBar } from './FilterBar';
+import { MobileNavDrawer } from './MobileNav';
 
 interface TopHeaderProps {
   theme: ThemeMode;
@@ -41,8 +41,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onOpenCreateModal,
   telemetrySlot,
 }) => {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+
   const activePage = useIssueStore((s) => s.activePage);
-  const setActivePage = useIssueStore((s) => s.setActivePage);
   const viewMode = useIssueStore((s) => s.viewMode);
   const setViewMode = useIssueStore((s) => s.setViewMode);
   const showSummaryStrip = useIssueStore((s) => s.showSummaryStrip);
@@ -56,9 +57,20 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
   return (
     <Tooltip.Provider delayDuration={220}>
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-hairline bg-surface/90 px-4 backdrop-blur-md">
-        {/* Left: Expand Sidebar (when minimized) + Context Breadcrumb + Segmented View Switcher */}
-        <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-30 flex shrink-0 flex-wrap items-center justify-between gap-y-2 border-b border-hairline bg-surface/90 px-3 py-2 backdrop-blur-md md:h-14 md:flex-nowrap md:px-4 md:py-0">
+        {/* Left: Mobile Menu Trigger + Expand Sidebar + Breadcrumb + Segmented View Switcher */}
+        <div className="order-1 flex items-center gap-2 md:gap-3">
+          {/* Mobile Slide-Over Navigation Menu Trigger */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open workspace navigation menu"
+            data-testid="mobile-menu-button"
+            className="calm-transition inline-flex h-8 w-8 items-center justify-center rounded-md border border-hairline bg-canvas text-secondary hover:text-primary md:hidden"
+          >
+            <Menu className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+
           {isSidebarCollapsed && (
             <button
               type="button"
@@ -72,44 +84,13 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               <span>Expand</span>
             </button>
           )}
-          {/* Mobile Page Switcher (visible below md where SidebarNav collapses) */}
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
-              <button
-                type="button"
-                className="calm-transition inline-flex h-8 items-center gap-1.5 rounded-md border border-hairline bg-canvas px-2.5 text-[12.5px] font-semibold text-primary md:hidden"
-              >
-                <span>{PAGE_TITLES[activePage]}</span>
-                <ChevronDown className="h-3.5 w-3.5 text-muted" strokeWidth={1.75} />
-              </button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                align="start"
-                sideOffset={6}
-                className="z-50 min-w-[190px] rounded-xl border border-hairline bg-surface p-1 shadow-popover md:hidden"
-              >
-                {(['workboard', 'my_issues', 'triage', 'insights'] as const).map((page) => (
-                  <DropdownMenu.Item
-                    key={page}
-                    onSelect={() => setActivePage(page)}
-                    className="calm-transition cursor-pointer rounded-lg px-2.5 py-1.5 text-[12.5px] font-medium text-primary outline-none hover:bg-track"
-                  >
-                    {PAGE_TITLES[page]}
-                  </DropdownMenu.Item>
-                ))}
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
 
-          {/* Desktop Active Page Breadcrumb */}
-          <div className="hidden items-center gap-2 md:flex">
-            <span className="text-[12.5px] font-semibold tracking-tight text-primary">
-              {PAGE_TITLES[activePage]}
-            </span>
-          </div>
+          {/* Active Page Breadcrumb */}
+          <span className="max-w-[140px] truncate text-[12.5px] font-semibold tracking-tight text-primary sm:max-w-none">
+            {PAGE_TITLES[activePage]}
+          </span>
 
-          <div className="hidden h-4 w-px bg-hairline md:block" aria-hidden="true" />
+          <div className="hidden h-4 w-px bg-hairline sm:block" aria-hidden="true" />
 
           {/* Segmented View Switcher (Board | Table) */}
           <div
@@ -122,28 +103,28 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               onClick={() => setViewMode('board')}
               aria-pressed={activePage === 'workboard' && viewMode === 'board'}
               data-testid="view-switch-board"
-              className={`calm-transition inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium ${
+              className={`calm-transition inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11.5px] font-medium sm:gap-1.5 sm:px-2.5 sm:text-[12px] ${
                 activePage === 'workboard' && viewMode === 'board'
                   ? 'bg-surface text-primary shadow-2xs'
                   : 'text-secondary hover:text-primary'
               }`}
             >
               <Columns3 className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>Board</span>
+              <span className="hidden xs:inline sm:inline">Board</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('table')}
               aria-pressed={activePage === 'workboard' && viewMode === 'table'}
               data-testid="view-switch-table"
-              className={`calm-transition inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium ${
+              className={`calm-transition inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11.5px] font-medium sm:gap-1.5 sm:px-2.5 sm:text-[12px] ${
                 activePage === 'workboard' && viewMode === 'table'
                   ? 'bg-surface text-primary shadow-2xs'
                   : 'text-secondary hover:text-primary'
               }`}
             >
               <List className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>Table</span>
+              <span className="hidden xs:inline sm:inline">Table</span>
             </button>
           </div>
 
@@ -177,11 +158,11 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           )}
         </div>
 
-        {/* Center: Search + JQL + Filter Facets */}
+        {/* Center on Desktop / Full-Width Row 2 on Mobile: Search + JQL + Filter Facets */}
         <FilterBar searchInputRef={searchInputRef} />
 
-        {/* Right: Command Palette + Failure Switch + Telemetry + Theme + New Issue */}
-        <div className="flex items-center gap-2">
+        {/* Right: Command Palette + Failure Switch + Telemetry + Theme + New Issue + Log Out */}
+        <div className="order-2 flex items-center gap-1.5 md:order-3 md:gap-2">
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
@@ -196,7 +177,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
               <div
-                className={`calm-transition hidden h-8 items-center gap-2 rounded-md border px-2.5 sm:inline-flex ${
+                className={`calm-transition hidden h-8 items-center gap-2 rounded-md border px-2.5 md:inline-flex ${
                   simulateFailure
                     ? 'border-priority-p0/40 bg-priority-p0/5 text-priority-p0'
                     : 'border-hairline bg-canvas text-secondary'
@@ -259,10 +240,11 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             type="button"
             onClick={onOpenCreateModal}
             data-testid="new-issue-button"
-            className="calm-transition inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-[12.5px] font-medium text-white shadow-2xs hover:bg-accent-hover"
+            className="calm-transition inline-flex h-8 items-center gap-1 rounded-md bg-accent px-2.5 text-[12px] font-medium text-white shadow-2xs hover:bg-accent-hover sm:gap-1.5 sm:px-3 sm:text-[12.5px]"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-            <span>New Issue</span>
+            <span className="hidden sm:inline">New Issue</span>
+            <span className="sm:hidden">New</span>
           </button>
 
           <button
@@ -271,13 +253,15 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             data-testid="header-logout-button"
             aria-label="Log out to Welcome Portal"
             title="Log out to Welcome Portal"
-            className="calm-transition inline-flex h-8 items-center gap-1.5 rounded-md border border-hairline bg-canvas px-2.5 text-[12px] font-medium text-secondary hover:border-priority-p0/40 hover:bg-priority-p0/5 hover:text-priority-p0"
+            className="calm-transition inline-flex h-8 items-center gap-1.5 rounded-md border border-hairline bg-canvas px-2 text-[12px] font-medium text-secondary hover:border-priority-p0/40 hover:bg-priority-p0/5 hover:text-priority-p0 sm:px-2.5"
           >
             <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
             <span className="hidden lg:inline">Log Out</span>
           </button>
         </div>
       </header>
+
+      <MobileNavDrawer open={mobileMenuOpen} onOpenChange={setMobileMenuOpen} />
     </Tooltip.Provider>
   );
 };

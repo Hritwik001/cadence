@@ -141,7 +141,7 @@ export const VirtualizedColumn: React.FC<VirtualizedColumnProps> = React.memo(
         ref={setColumnDroppableRef}
         aria-label={`${STATUS_LABELS[status]} column`}
         data-testid={`board-column-${status}`}
-        className={`calm-transition relative flex h-full min-w-[295px] flex-1 flex-col overflow-hidden rounded-xl border bg-track/85 p-3 ${
+        className={`calm-transition relative flex h-full min-w-[85vw] flex-1 snap-center flex-col overflow-hidden rounded-xl border bg-track/85 p-3 sm:min-w-[300px] md:min-w-[295px] ${
           isColumnOver
             ? 'border-accent/60 bg-accent-subtle/40 ring-1 ring-accent/20'
             : 'border-hairline'

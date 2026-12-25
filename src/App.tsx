@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import { BoardSummaryStrip } from './components/board/BoardSummaryStrip';
+import { MobileBottomNav } from './components/layout/MobileNav';
 import { SidebarNav } from './components/layout/SidebarNav';
 import { TelemetryPill } from './components/layout/TelemetryPill';
 import { TopHeader } from './components/layout/TopHeader';
@@ -123,7 +124,7 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-canvas text-primary">
+    <div className="flex h-[100dvh] w-screen overflow-hidden bg-canvas text-primary">
       <SidebarNav />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -179,6 +180,8 @@ export const App: React.FC = () => {
             </>
           )}
         </main>
+
+        <MobileBottomNav />
       </div>
 
       {/* Lazy-loaded Overlays */}

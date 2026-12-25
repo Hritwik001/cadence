@@ -154,7 +154,7 @@ export const MyIssuesView: React.FC = () => {
       className="page-enter flex h-full w-full flex-1 flex-col overflow-hidden bg-canvas"
     >
       {/* Top Personal Cockpit Hero Header */}
-      <div className="shrink-0 border-b border-hairline bg-surface px-6 py-4">
+      <div className="shrink-0 border-b border-hairline bg-surface px-4 py-3.5 sm:px-6 sm:py-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <Avatar name={currentUser} size="lg" />
@@ -298,8 +298,8 @@ export const MyIssuesView: React.FC = () => {
       </div>
 
       {/* Sub-Navigation Filter Tabs + Quick Local Search */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-hairline bg-canvas px-6 py-2.5">
-        <div className="flex flex-wrap items-center gap-1">
+      <div className="flex shrink-0 flex-col gap-2.5 border-b border-hairline bg-canvas px-4 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6">
+        <div className="cadence-scroll flex flex-nowrap items-center gap-1 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -307,7 +307,7 @@ export const MyIssuesView: React.FC = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`calm-transition inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium ${
+                className={`calm-transition inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium ${
                   active
                     ? 'bg-surface text-primary shadow-card ring-1 ring-hairline'
                     : 'text-secondary hover:bg-track hover:text-primary'
@@ -322,7 +322,7 @@ export const MyIssuesView: React.FC = () => {
           })}
         </div>
 
-        <div className="relative w-full max-w-[260px]">
+        <div className="relative w-full sm:max-w-[260px]">
           <Search
             className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
             strokeWidth={1.75}
@@ -376,18 +376,21 @@ export const MyIssuesView: React.FC = () => {
                   }}
                   className="calm-transition flex cursor-pointer items-center justify-between gap-4 border-b border-hairline px-4 hover:bg-track/60"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
                     <PriorityIcon priority={issue.priority} />
-                    <span className="w-[82px] shrink-0 font-mono text-[11.5px] text-muted">
+                    <span className="w-[68px] shrink-0 font-mono text-[11px] text-muted sm:w-[82px] sm:text-[11.5px]">
                       {issue.key}
                     </span>
-                    <span className="truncate text-[13px] font-medium text-primary">
+                    <span className="truncate text-[12.5px] font-medium text-primary sm:text-[13px]">
                       {issue.title}
                     </span>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-3">
-                    <CategoryBadge category={issue.category} />
+                  <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+                    <CategoryBadge
+                      category={issue.category}
+                      className="hidden xs:inline-flex sm:inline-flex"
+                    />
                     <span className="hidden w-[92px] text-[11.5px] text-secondary sm:inline-block">
                       {STATUS_LABELS[issue.status]}
                     </span>

@@ -88,7 +88,7 @@ export const WorkspaceInsightsView: React.FC = () => {
     <section
       aria-label="Workspace Executive Insights"
       data-testid="workspace-insights-view"
-      className="page-enter cadence-scroll flex-1 overflow-y-auto bg-canvas p-6"
+      className="page-enter cadence-scroll flex-1 overflow-y-auto bg-canvas p-3.5 sm:p-6"
     >
       <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6">
         {/* Page Header */}
