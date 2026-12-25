@@ -42,6 +42,16 @@ const EMPTY_BY_STATUS: FilteredIdsByStatus = {
 };
 
 const CURRENT_USER_STORAGE_KEY = 'cadence-active-user';
+const SESSION_ENTERED_KEY = 'cadence-entered-session';
+
+function readInitialEnteredSession(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(SESSION_ENTERED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 function readInitialCurrentUser(): string {
   if (typeof window === 'undefined') return ASSIGNEES[0];
@@ -90,6 +100,7 @@ export interface IssueStoreState {
   totalMatches: number;
   workspaceStats: WorkspaceStats;
 
+  hasEnteredWorkspace: boolean;
   activePage: WorkspacePage;
   currentUser: string;
   isSidebarCollapsed: boolean;
@@ -120,6 +131,8 @@ export interface IssueStoreState {
 
   hydrateWorkspace: () => Promise<void>;
   resetDataset: () => Promise<void>;
+  enterWorkspace: (destination?: WorkspacePage) => void;
+  openWelcomePortal: () => void;
   setActivePage: (page: WorkspacePage) => void;
   setCurrentUser: (userName: string) => void;
   toggleSidebar: () => void;
@@ -332,6 +345,7 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
     totalMatches: 0,
     workspaceStats: createEmptyWorkspaceStats(),
 
+    hasEnteredWorkspace: readInitialEnteredSession(),
     activePage: 'workboard',
     currentUser: readInitialCurrentUser(),
     isSidebarCollapsed: false,
@@ -443,6 +457,33 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
         if (err instanceof StaleWorkerRequestError) return;
         set({ isHydrating: false, dbStatus: 'error' });
       }
+    },
+
+    enterWorkspace: (destination = 'workboard') => {
+      try {
+        window.sessionStorage.setItem(SESSION_ENTERED_KEY, 'true');
+      } catch {
+        // Ignore storage errors
+      }
+      set({
+        hasEnteredWorkspace: true,
+        activePage: destination,
+        liveAnnouncement: `Entered Cadence workspace — ${PAGE_NAMES[destination]}`,
+      });
+    },
+
+    openWelcomePortal: () => {
+      try {
+        window.sessionStorage.removeItem(SESSION_ENTERED_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+      set({
+        hasEnteredWorkspace: false,
+        selectedIssueId: null,
+        isCommandPaletteOpen: false,
+        liveAnnouncement: 'Returned to Cadence welcome portal',
+      });
     },
 
     setActivePage: (page) => {

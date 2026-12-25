@@ -9,6 +9,11 @@ import { useTheme } from './hooks/useTheme';
 import { tabSync } from './services/tabSync';
 import { useIssueStore } from './store/useIssueStore';
 
+const WelcomePortal = lazy(async () => {
+  const mod = await import('./components/views/WelcomePortal');
+  return { default: mod.WelcomePortal };
+});
+
 const KanbanBoard = lazy(async () => {
   const mod = await import('./components/board/KanbanBoard');
   return { default: mod.KanbanBoard };
@@ -58,6 +63,7 @@ export const App: React.FC = () => {
   const hydrateWorkspace = useIssueStore((s) => s.hydrateWorkspace);
   const applyExternalTabMessage = useIssueStore((s) => s.applyExternalTabMessage);
   const setCreateModalOpen = useIssueStore((s) => s.setCreateModalOpen);
+  const hasEnteredWorkspace = useIssueStore((s) => s.hasEnteredWorkspace);
   const isHydrating = useIssueStore((s) => s.isHydrating);
   const hydrationProgress = useIssueStore((s) => s.hydrationProgress);
   const activePage = useIssueStore((s) => s.activePage);
@@ -67,6 +73,7 @@ export const App: React.FC = () => {
   const isCommandPaletteOpen = useIssueStore((s) => s.isCommandPaletteOpen);
   const liveAnnouncement = useIssueStore((s) => s.liveAnnouncement);
 
+  // Hydrate 50,000-issue IndexedDB & Web Worker in background immediately on arrival
   useEffect(() => {
     void hydrateWorkspace();
   }, [hydrateWorkspace]);
@@ -77,6 +84,25 @@ export const App: React.FC = () => {
     });
     return unsubscribe;
   }, [applyExternalTabMessage]);
+
+  if (!hasEnteredWorkspace) {
+    return (
+      <>
+        <Suspense
+          fallback={
+            <div className="flex h-screen w-screen items-center justify-center bg-canvas text-[12.5px] text-muted">
+              Loading Cadence…
+            </div>
+          }
+        >
+          <WelcomePortal theme={theme} onToggleTheme={toggleTheme} />
+        </Suspense>
+        <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {liveAnnouncement}
+        </div>
+      </>
+    );
+  }
 
   const progressPct =
     hydrationProgress.total > 0

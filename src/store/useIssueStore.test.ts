@@ -264,5 +264,12 @@ describe('useIssueStore — normalized state, optimistic mutations & atomic fail
     await store.navigateToFilteredWorkboard({ categories: ['Security'] });
     expect(useIssueStore.getState().activePage).toBe('workboard');
     expect(useIssueStore.getState().filters.categories).toEqual(['Security']);
+
+    store.enterWorkspace('my_issues');
+    expect(useIssueStore.getState().hasEnteredWorkspace).toBe(true);
+    expect(useIssueStore.getState().activePage).toBe('my_issues');
+
+    store.openWelcomePortal();
+    expect(useIssueStore.getState().hasEnteredWorkspace).toBe(false);
   });
 });

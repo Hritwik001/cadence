@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   BarChart3,
   Columns3,
+  Compass,
   FilterX,
   Flame,
   FolderKanban,
@@ -36,6 +37,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ theme, onToggleT
   const isOpen = useIssueStore((s) => s.isCommandPaletteOpen);
   const setOpen = useIssueStore((s) => s.setCommandPaletteOpen);
   const setActivePage = useIssueStore((s) => s.setActivePage);
+  const openWelcomePortal = useIssueStore((s) => s.openWelcomePortal);
   const setViewMode = useIssueStore((s) => s.setViewMode);
   const toggleSidebar = useIssueStore((s) => s.toggleSidebar);
   const setCreateModalOpen = useIssueStore((s) => s.setCreateModalOpen);
@@ -133,6 +135,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ theme, onToggleT
         },
       },
       {
+        id: 'open-welcome-portal',
+        label: 'Return to Welcome Portal',
+        icon: <Compass className="h-3.5 w-3.5" strokeWidth={1.75} />,
+        action: () => openWelcomePortal(),
+      },
+      {
         id: 'reset-dataset',
         label: 'Reset 50,000-Issue Dataset',
         icon: <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />,
@@ -144,6 +152,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ theme, onToggleT
     [
       clearFilters,
       onToggleTheme,
+      openWelcomePortal,
       resetDataset,
       setActivePage,
       setCreateModalOpen,

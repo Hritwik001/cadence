@@ -4,6 +4,7 @@ import {
   BarChart3,
   Check,
   ChevronsUpDown,
+  Compass,
   Flame,
   FolderKanban,
   Layers,
@@ -37,6 +38,7 @@ const BADGE_TONE_CLASSES: Record<NavItemConfig['badgeTone'], string> = {
 export const SidebarNav: React.FC = () => {
   const activePage = useIssueStore((s) => s.activePage);
   const setActivePage = useIssueStore((s) => s.setActivePage);
+  const openWelcomePortal = useIssueStore((s) => s.openWelcomePortal);
   const currentUser = useIssueStore((s) => s.currentUser);
   const setCurrentUser = useIssueStore((s) => s.setCurrentUser);
   const isCollapsed = useIssueStore((s) => s.isSidebarCollapsed);
@@ -319,6 +321,19 @@ export const SidebarNav: React.FC = () => {
               <span className="font-mono text-[10px] text-muted">
                 {workspaceStats.byStatus.in_review.toLocaleString()}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={openWelcomePortal}
+              data-testid="sidebar-welcome-portal-button"
+              className="calm-transition mt-1 flex items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[12px] text-secondary hover:bg-track/70 hover:text-primary"
+            >
+              <span className="flex items-center gap-2">
+                <Compass className="h-3.5 w-3.5 text-accent" strokeWidth={1.75} />
+                <span>Welcome Portal</span>
+              </span>
+              <span className="font-mono text-[10px] text-muted">Home</span>
             </button>
           </div>
         )}

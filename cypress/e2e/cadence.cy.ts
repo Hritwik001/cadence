@@ -2,6 +2,11 @@ describe('Cadence — 50,000-Issue Enterprise Cloud Workboard E2E', () => {
   it('hydrates 50,000 issues with <120 mounted DOM nodes, executes JQL worker search, rolls back simulated API failures, and persists across reload', () => {
     cy.visit('/');
 
+    // 0. Land on the Executive Welcome Portal, select an engineer persona, and enter workspace
+    cy.get('[data-testid="welcome-portal"]', { timeout: 15000 }).should('be.visible');
+    cy.get('[data-testid="welcome-persona-Ananya Rao"]').click();
+    cy.get('[data-testid="enter-workspace-button"]').click();
+
     // 1. Wait for React mount + 50,000-issue IndexedDB seed & Web Worker hydration
     cy.get('[data-testid="kanban-board-view"]', { timeout: 30000 }).should('be.visible');
 
