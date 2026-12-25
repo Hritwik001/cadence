@@ -8,7 +8,9 @@ import {
   Command,
   LayoutGrid,
   List,
+  LogOut,
   Moon,
+  PanelLeftOpen,
   Plus,
   Sun,
 } from 'lucide-react';
@@ -45,6 +47,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   const setViewMode = useIssueStore((s) => s.setViewMode);
   const showSummaryStrip = useIssueStore((s) => s.showSummaryStrip);
   const toggleSummaryStrip = useIssueStore((s) => s.toggleSummaryStrip);
+  const isSidebarCollapsed = useIssueStore((s) => s.isSidebarCollapsed);
+  const toggleSidebar = useIssueStore((s) => s.toggleSidebar);
+  const openWelcomePortal = useIssueStore((s) => s.openWelcomePortal);
   const setCommandPaletteOpen = useIssueStore((s) => s.setCommandPaletteOpen);
   const simulateFailure = useIssueStore((s) => s.simulateFailure);
   const setSimulateFailure = useIssueStore((s) => s.setSimulateFailure);
@@ -52,8 +57,21 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   return (
     <Tooltip.Provider delayDuration={220}>
       <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-hairline bg-surface/90 px-4 backdrop-blur-md">
-        {/* Left: Context Breadcrumb + Segmented View Switcher */}
+        {/* Left: Expand Sidebar (when minimized) + Context Breadcrumb + Segmented View Switcher */}
         <div className="flex items-center gap-3">
+          {isSidebarCollapsed && (
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              data-testid="header-expand-sidebar-button"
+              aria-label="Expand navigation sidebar"
+              title="Expand sidebar ([)"
+              className="calm-transition hidden h-8 items-center gap-1.5 rounded-md border border-hairline bg-canvas px-2.5 text-[12px] font-medium text-secondary hover:border-accent hover:text-accent md:inline-flex"
+            >
+              <PanelLeftOpen className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>Expand</span>
+            </button>
+          )}
           {/* Mobile Page Switcher (visible below md where SidebarNav collapses) */}
           <DropdownMenu.Root>
             <DropdownMenu.Trigger asChild>
@@ -245,6 +263,18 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={2} />
             <span>New Issue</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openWelcomePortal}
+            data-testid="header-logout-button"
+            aria-label="Log out to Welcome Portal"
+            title="Log out to Welcome Portal"
+            className="calm-transition inline-flex h-8 items-center gap-1.5 rounded-md border border-hairline bg-canvas px-2.5 text-[12px] font-medium text-secondary hover:border-priority-p0/40 hover:bg-priority-p0/5 hover:text-priority-p0"
+          >
+            <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <span className="hidden lg:inline">Log Out</span>
           </button>
         </div>
       </header>

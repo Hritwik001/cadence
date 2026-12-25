@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as Select from '@radix-ui/react-select';
-import { Check, ChevronDown, Clock, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, Clock, Maximize2, Minimize2, Trash2, X } from 'lucide-react';
 import {
   ASSIGNEES,
   CATEGORIES,
@@ -107,6 +107,7 @@ export const IssueDetailDrawer: React.FC = () => {
   const [titleDraft, setTitleDraft] = useState<string>('');
   const [descriptionDraft, setDescriptionDraft] = useState<string>('');
   const [confirmingDelete, setConfirmingDelete] = useState<boolean>(false);
+  const [isExpandedWidth, setIsExpandedWidth] = useState<boolean>(false);
 
   // Keep local inline drafts synchronized with selected issue & atomic rollbacks
   const issueId = issue?.id;
@@ -159,7 +160,9 @@ export const IssueDetailDrawer: React.FC = () => {
         <Dialog.Content
           data-testid="issue-detail-drawer"
           aria-describedby={undefined}
-          className="drawer-enter fixed bottom-0 right-0 top-0 z-50 flex w-full max-w-[520px] flex-col border-l border-hairline bg-surface text-primary shadow-popover outline-none"
+          className={`drawer-enter fixed bottom-0 right-0 top-0 z-50 flex w-full flex-col border-l border-hairline bg-surface text-primary shadow-popover outline-none transition-[max-width] duration-150 ${
+            isExpandedWidth ? 'max-w-[760px]' : 'max-w-[520px]'
+          }`}
         >
           {issue && (
             <>
@@ -217,6 +220,24 @@ export const IssueDetailDrawer: React.FC = () => {
                       <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                     </button>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => setIsExpandedWidth((v) => !v)}
+                    aria-label={
+                      isExpandedWidth
+                        ? 'Restore default drawer width'
+                        : 'Expand drawer width'
+                    }
+                    title={isExpandedWidth ? 'Compact drawer width' : 'Expand drawer width'}
+                    className="calm-transition inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-track hover:text-primary"
+                  >
+                    {isExpandedWidth ? (
+                      <Minimize2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    ) : (
+                      <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    )}
+                  </button>
 
                   <Dialog.Close asChild>
                     <button
