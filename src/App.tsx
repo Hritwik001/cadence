@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import { BoardSummaryStrip } from './components/board/BoardSummaryStrip';
+import { FilterBar } from './components/layout/FilterBar';
 import { MobileBottomNav } from './components/layout/MobileNav';
 import { SidebarNav } from './components/layout/SidebarNav';
 import { TelemetryPill } from './components/layout/TelemetryPill';
@@ -167,7 +168,12 @@ export const App: React.FC = () => {
             </div>
           ) : (
             <>
-              {activePage === 'workboard' && <BoardSummaryStrip />}
+              {activePage === 'workboard' && (
+                <>
+                  <FilterBar />
+                  <BoardSummaryStrip />
+                </>
+              )}
               <Suspense
                 fallback={
                   <div className="flex flex-1 items-center justify-center text-[12.5px] text-muted">

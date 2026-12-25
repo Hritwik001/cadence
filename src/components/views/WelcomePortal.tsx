@@ -47,7 +47,9 @@ export const WelcomePortal: React.FC<WelcomePortalProps> = ({ theme, onToggleThe
       : 100;
 
   const handleEnter = (destination: WorkspacePage = 'workboard') => {
-    enterWorkspace(destination);
+    React.startTransition(() => {
+      enterWorkspace(destination);
+    });
   };
 
   const firstName = currentUser.split(' ')[0] ?? currentUser;
@@ -157,7 +159,7 @@ export const WelcomePortal: React.FC<WelcomePortalProps> = ({ theme, onToggleThe
               <div className="elevated-card rounded-xl border border-hairline bg-surface p-3">
                 <Cpu className="h-4 w-4 text-sky-500" strokeWidth={1.75} />
                 <div className="mt-2 font-mono text-[15px] font-semibold text-primary">
-                  &lt;10 ms
+                  Sub-50ms
                 </div>
                 <div className="text-[11px] text-muted">Web Worker JQL</div>
               </div>

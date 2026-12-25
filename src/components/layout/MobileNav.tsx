@@ -42,8 +42,10 @@ export const MobileNavDrawer: React.FC<MobileNavDrawerProps> = ({ open, onOpenCh
     totalIssues > 0 ? ((doneCount / totalIssues) * 100).toFixed(1) : '0.0';
 
   const go = (page: WorkspacePage) => {
-    setActivePage(page);
     onOpenChange(false);
+    React.startTransition(() => {
+      setActivePage(page);
+    });
   };
 
   return (
@@ -326,7 +328,11 @@ export const MobileBottomNav: React.FC = () => {
           <button
             key={item.id}
             type="button"
-            onClick={() => setActivePage(item.id)}
+            onClick={() => {
+              React.startTransition(() => {
+                setActivePage(item.id);
+              });
+            }}
             aria-current={isActive ? 'page' : undefined}
             className={`calm-transition relative flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium ${
               isActive ? 'text-accent' : 'text-muted hover:text-primary'

@@ -8,7 +8,6 @@ import {
   Flame,
   FolderKanban,
   Layers,
-  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   ShieldAlert,
@@ -238,7 +237,11 @@ export const SidebarNav: React.FC = () => {
             <button
               key={item.id}
               type="button"
-              onClick={() => setActivePage(item.id)}
+              onClick={() => {
+                React.startTransition(() => {
+                  setActivePage(item.id);
+                });
+              }}
               data-testid={`nav-page-${item.id}`}
               title={isCollapsed ? `${item.label} (${item.shortcut})` : undefined}
               aria-current={isActive ? 'page' : undefined}
@@ -356,60 +359,35 @@ export const SidebarNav: React.FC = () => {
         )}
       </nav>
 
-      {/* Footer: Release Velocity Mini-Meter + Log Out & Expand Controls */}
-      <div className="flex flex-col gap-2 border-t border-hairline p-3">
+      {/* Footer: Release Velocity Mini-Meter or Expand Control */}
+      <div className="border-t border-hairline p-3">
         {isCollapsed ? (
-          <>
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-label="Expand sidebar"
-              title="Expand sidebar ([)"
-              className="calm-transition flex h-8 w-full items-center justify-center rounded-md border border-hairline bg-surface text-secondary hover:border-accent hover:text-accent"
-            >
-              <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} />
-            </button>
-            <button
-              type="button"
-              onClick={openWelcomePortal}
-              aria-label="Log out to Welcome Portal"
-              title="Log Out"
-              className="calm-transition flex h-8 w-full items-center justify-center rounded-md text-muted hover:bg-priority-p0/10 hover:text-priority-p0"
-            >
-              <LogOut className="h-4 w-4" strokeWidth={1.75} />
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label="Expand sidebar"
+            title="Expand sidebar ([)"
+            className="calm-transition flex h-8 w-full items-center justify-center rounded-md border border-hairline bg-surface text-secondary hover:border-accent hover:text-accent"
+          >
+            <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} />
+          </button>
         ) : (
-          <>
-            <div className="rounded-lg border border-hairline bg-surface p-2.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-medium text-secondary">Release Completion</span>
-                <span className="font-mono font-semibold text-primary">
-                  {completionPct}%
-                </span>
-              </div>
-              <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-track">
-                <div
-                  className="h-full bg-emerald-500 transition-all duration-300"
-                  style={{ width: `${completionPct}%` }}
-                />
-              </div>
-              <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] text-muted">
-                <span>{doneCount.toLocaleString()} shipped</span>
-                <span>{totalIssues.toLocaleString()} total</span>
-              </div>
+          <div className="rounded-lg border border-hairline bg-surface p-2.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-medium text-secondary">Release Completion</span>
+              <span className="font-mono font-semibold text-primary">{completionPct}%</span>
             </div>
-
-            <button
-              type="button"
-              onClick={openWelcomePortal}
-              data-testid="sidebar-logout-button"
-              className="calm-transition flex h-8 w-full items-center justify-center gap-2 rounded-lg border border-hairline bg-surface px-3 text-[12px] font-medium text-secondary hover:border-priority-p0/35 hover:bg-priority-p0/5 hover:text-priority-p0"
-            >
-              <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
-              <span>Log Out</span>
-            </button>
-          </>
+            <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-track">
+              <div
+                className="h-full bg-emerald-500 transition-all duration-300"
+                style={{ width: `${completionPct}%` }}
+              />
+            </div>
+            <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] text-muted">
+              <span>{doneCount.toLocaleString()} shipped</span>
+              <span>{totalIssues.toLocaleString()} total</span>
+            </div>
+          </div>
         )}
       </div>
     </aside>

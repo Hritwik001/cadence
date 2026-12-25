@@ -29,7 +29,7 @@ export const TelemetryPill: React.FC = () => {
           type="button"
           data-testid="telemetry-pill"
           aria-label="View live performance telemetry"
-          className="calm-transition hidden h-8 items-center gap-1.5 rounded-md border border-hairline bg-surface px-2.5 font-mono text-[11px] text-secondary hover:border-hairline-strong hover:text-primary xl:inline-flex"
+          className="calm-transition hidden h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-hairline bg-surface px-2.5 font-mono text-[11px] text-secondary hover:border-hairline-strong hover:text-primary xl:inline-flex"
         >
           <span
             aria-hidden="true"
