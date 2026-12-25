@@ -1,0 +1,135 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-canvas: #f8f9fa;
+    --bg-track: #f1f3f5;
+    --bg-surface: #ffffff;
+    --bg-surface-hover: #f9fafb;
+    --border-hairline: #e5e7eb;
+    --border-hairline-strong: #d1d5db;
+    --text-primary: #111827;
+    --text-secondary: #6b7280;
+    --text-muted: #9ca3af;
+    --accent-primary: #4338ca;
+    --accent-hover: #3730a3;
+    --accent-subtle: rgba(79, 70, 229, 0.08);
+    --shadow-drag: 0 8px 24px rgba(0, 0, 0, 0.08);
+    --shadow-popover:
+      0 10px 30px -5px rgba(17, 24, 39, 0.08), 0 4px 10px -3px rgba(17, 24, 39, 0.04);
+    color-scheme: light;
+  }
+
+  .dark {
+    --bg-canvas: #0a0c10;
+    --bg-track: #10131a;
+    --bg-surface: #161a23;
+    --bg-surface-hover: #1c212d;
+    --border-hairline: #242936;
+    --border-hairline-strong: #343b4e;
+    --text-primary: #f3f4f6;
+    --text-secondary: #9ca3af;
+    --text-muted: #6b7280;
+    --accent-primary: #6366f1;
+    --accent-hover: #818cf8;
+    --accent-subtle: rgba(99, 102, 241, 0.14);
+    --shadow-drag: 0 8px 24px rgba(0, 0, 0, 0.4);
+    --shadow-popover:
+      0 12px 32px -4px rgba(0, 0, 0, 0.55), 0 4px 12px -2px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  * {
+    border-color: var(--border-hairline);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 1px;
+  }
+}
+
+/* Purposeful, mature motion ONLY — strict 120-180ms calm transitions, zero bounce */
+.calm-transition {
+  transition-property: background-color, border-color, color, opacity;
+  transition-duration: 140ms;
+  transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes drawerSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px));
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@keyframes overlayFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.drawer-enter {
+  animation: drawerSlideIn 180ms ease-out forwards;
+}
+
+.modal-enter {
+  animation: modalFadeIn 180ms ease-out forwards;
+}
+
+.overlay-enter {
+  animation: overlayFadeIn 150ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Subtle custom scrollbars for virtualized containers */
+.cadence-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.cadence-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.cadence-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--border-hairline-strong);
+  border-radius: 9999px;
+}

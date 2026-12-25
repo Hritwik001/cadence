@@ -1,0 +1,749 @@
+import { create } from 'zustand';
+import { compareRanks, generateRankBetween } from '../domain/fractionalIndex';
+import { STATUS_LABELS } from '../domain/types';
+import type {
+  Category,
+  FilteredIdsByStatus,
+  FilterQueryResult,
+  FilterState,
+  Issue,
+  Priority,
+  SortField,
+  SortState,
+  Status,
+  ViewMode,
+} from '../domain/types';
+import type { HydrationProgress } from '../services/db';
+import { mockCloudApi } from '../services/mockCloudApi';
+import { tabSync } from '../services/tabSync';
+import type { TabSyncMessage } from '../services/tabSync';
+import { StaleWorkerRequestError, workerClient } from '../workers/workerClient';
+
+export const DEFAULT_FILTERS: FilterState = {
+  query: '',
+  priorities: [],
+  categories: [],
+  assignees: [],
+};
+
+export const DEFAULT_SORT: SortState = {
+  field: 'rank',
+  direction: 'asc',
+};
+
+const EMPTY_BY_STATUS: FilteredIdsByStatus = {
+  backlog: [],
+  in_progress: [],
+  in_review: [],
+  done: [],
+};
+
+export interface ToastNotice {
+  id: string;
+  variant: 'error' | 'info';
+  title: string;
+  description?: string;
+  retryLabel?: string;
+  onRetry?: () => void;
+}
+
+export interface CreateIssueInput {
+  title: string;
+  description: string;
+  status: Status;
+  priority: Priority;
+  category: Category;
+  assignee: string;
+}
+
+export type IssuePatch = Partial<
+  Pick<
+    Issue,
+    'title' | 'description' | 'status' | 'priority' | 'category' | 'assignee' | 'rank'
+  >
+>;
+
+export interface IssueStoreState {
+  byId: Record<string, Issue>;
+  totalIssueCount: number;
+  maxIssueNumber: number;
+  filteredIdsByStatus: FilteredIdsByStatus;
+  allFilteredIds: string[];
+  totalMatches: number;
+
+  viewMode: ViewMode;
+  selectedIssueId: string | null;
+  isCreateModalOpen: boolean;
+  isCommandPaletteOpen: boolean;
+  filters: FilterState;
+  sort: SortState;
+
+  simulateFailure: boolean;
+  pendingIssueIds: Record<string, boolean>;
+  toasts: ToastNotice[];
+
+  isHydrating: boolean;
+  hydrationProgress: HydrationProgress;
+  dbStatus: 'initializing' | 'seeding' | 'ready' | 'error';
+  lastWorkerDurationMs: number;
+  liveAnnouncement: string;
+  apiLatencyMs?: number;
+
+  hydrateWorkspace: () => Promise<void>;
+  resetDataset: () => Promise<void>;
+  setViewMode: (mode: ViewMode) => void;
+  selectIssue: (issueId: string | null) => void;
+  setCreateModalOpen: (open: boolean) => void;
+  setCommandPaletteOpen: (open: boolean) => void;
+
+  setSearchQuery: (query: string) => Promise<void>;
+  togglePriorityFilter: (priority: Priority) => Promise<void>;
+  toggleCategoryFilter: (category: Category) => Promise<void>;
+  toggleAssigneeFilter: (assignee: string) => Promise<void>;
+  clearFilters: () => Promise<void>;
+  setSort: (field: SortField) => Promise<void>;
+  setSimulateFailure: (enabled: boolean) => void;
+
+  updateIssueOptimistic: (issueId: string, patch: IssuePatch) => Promise<boolean>;
+  moveIssueOptimistic: (
+    issueId: string,
+    targetStatus: Status,
+    prevIssueId?: string,
+    nextIssueId?: string,
+  ) => Promise<boolean>;
+  createIssueOptimistic: (input: CreateIssueInput) => Promise<Issue | null>;
+
+  applyExternalTabMessage: (message: TabSyncMessage) => Promise<void>;
+  pushToast: (toast: Omit<ToastNotice, 'id'>) => string;
+  dismissToast: (id: string) => void;
+}
+
+function normalizeIssues(issues: readonly Issue[]): {
+  byId: Record<string, Issue>;
+  maxIssueNumber: number;
+} {
+  const byId: Record<string, Issue> = {};
+  let maxIssueNumber = 1000;
+  for (let i = 0; i < issues.length; i++) {
+    const issue = issues[i]!;
+    byId[issue.id] = issue;
+    if (issue.number > maxIssueNumber) {
+      maxIssueNumber = issue.number;
+    }
+  }
+  return { byId, maxIssueNumber };
+}
+
+function toggleArrayItem<T>(items: readonly T[], value: T): T[] {
+  return items.includes(value) ? items.filter((item) => item !== value) : [...items, value];
+}
+
+/**
+ * Synchronously repositions an issue ID inside `filteredIdsByStatus` by rank order
+ * so 0ms optimistic drag-and-drop and status transitions never flash for 1 frame
+ * while the off-main-thread Web Worker recomputes full facet matches.
+ */
+function syncUpdateFilteredByStatus(
+  current: FilteredIdsByStatus,
+  byId: Record<string, Issue>,
+  updatedIssue: Issue,
+  previousStatus?: Status,
+): FilteredIdsByStatus {
+  const next: FilteredIdsByStatus = {
+    backlog: current.backlog,
+    in_progress: current.in_progress,
+    in_review: current.in_review,
+    done: current.done,
+  };
+
+  if (previousStatus && previousStatus !== updatedIssue.status) {
+    next[previousStatus] = current[previousStatus].filter((id) => id !== updatedIssue.id);
+  }
+
+  const targetListWithoutId = next[updatedIssue.status].filter(
+    (id) => id !== updatedIssue.id,
+  );
+
+  // Binary search insertion point by lexicographical rank
+  let low = 0;
+  let high = targetListWithoutId.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    const midId = targetListWithoutId[mid]!;
+    const midIssue = byId[midId];
+    if (midIssue && compareRanks(midIssue.rank, updatedIssue.rank) < 0) {
+      low = mid + 1;
+    } else {
+      high = mid;
+    }
+  }
+
+  const updatedBucket = targetListWithoutId.slice();
+  updatedBucket.splice(low, 0, updatedIssue.id);
+  next[updatedIssue.status] = updatedBucket;
+
+  return next;
+}
+
+function findFirstRankInStatus(
+  byId: Record<string, Issue>,
+  status: Status,
+): string | undefined {
+  let minRank: string | undefined;
+  for (const key in byId) {
+    const issue = byId[key];
+    if (issue && issue.status === status) {
+      if (minRank === undefined || compareRanks(issue.rank, minRank) < 0) {
+        minRank = issue.rank;
+      }
+    }
+  }
+  return minRank;
+}
+
+function buildRollbackMessage(previous: Issue, attempted: Issue): string {
+  if (previous.status !== attempted.status) {
+    return `Sync failed — reverted ${previous.key} to ${STATUS_LABELS[previous.status]}`;
+  }
+  if (previous.rank !== attempted.rank) {
+    return `Sync failed — reverted ${previous.key} position in ${STATUS_LABELS[previous.status]}`;
+  }
+  if (previous.priority !== attempted.priority) {
+    return `Sync failed — reverted ${previous.key} priority to ${previous.priority}`;
+  }
+  return `Sync failed — reverted ${previous.key} changes`;
+}
+
+let toastSequence = 0;
+
+export const useIssueStore = create<IssueStoreState>((set, get) => {
+  const applyQueryResult = (result: FilterQueryResult, announcement?: string): void => {
+    set((state) => ({
+      filteredIdsByStatus: result.filteredIdsByStatus,
+      allFilteredIds: result.allFilteredIds,
+      totalMatches: result.totalMatches,
+      lastWorkerDurationMs: result.durationMs,
+      liveAnnouncement:
+        announcement ??
+        `Showing ${result.totalMatches.toLocaleString()} of ${state.totalIssueCount.toLocaleString()} issues`,
+    }));
+  };
+
+  const runWorkerQuery = async (
+    nextFilters: FilterState,
+    nextSort: SortState,
+  ): Promise<void> => {
+    try {
+      const result = await workerClient.query(nextFilters, nextSort);
+      applyQueryResult(result);
+    } catch (err) {
+      if (err instanceof StaleWorkerRequestError) {
+        return;
+      }
+      throw err;
+    }
+  };
+
+  const syncWorkerUpsert = async (issue: Issue, announcement?: string): Promise<void> => {
+    try {
+      const { filters, sort } = get();
+      const result = await workerClient.upsertIssue(issue, filters, sort);
+      applyQueryResult(result, announcement);
+    } catch (err) {
+      if (err instanceof StaleWorkerRequestError) {
+        return;
+      }
+      throw err;
+    }
+  };
+
+  const syncWorkerDelete = async (
+    issueId: string,
+    announcement?: string,
+  ): Promise<void> => {
+    try {
+      const { filters, sort } = get();
+      const result = await workerClient.deleteIssue(issueId, filters, sort);
+      applyQueryResult(result, announcement);
+    } catch (err) {
+      if (err instanceof StaleWorkerRequestError) {
+        return;
+      }
+      throw err;
+    }
+  };
+
+  const clearPendingFlag = (issueId: string): void => {
+    set((state) => {
+      if (!state.pendingIssueIds[issueId]) return state;
+      const nextPending = { ...state.pendingIssueIds };
+      delete nextPending[issueId];
+      return { pendingIssueIds: nextPending };
+    });
+  };
+
+  return {
+    byId: {},
+    totalIssueCount: 0,
+    maxIssueNumber: 1000,
+    filteredIdsByStatus: EMPTY_BY_STATUS,
+    allFilteredIds: [],
+    totalMatches: 0,
+
+    viewMode: 'board',
+    selectedIssueId: null,
+    isCreateModalOpen: false,
+    isCommandPaletteOpen: false,
+    filters: DEFAULT_FILTERS,
+    sort: DEFAULT_SORT,
+
+    simulateFailure: false,
+    pendingIssueIds: {},
+    toasts: [],
+
+    isHydrating: true,
+    hydrationProgress: { phase: 'checking', loaded: 0, total: 50_000 },
+    dbStatus: 'initializing',
+    lastWorkerDurationMs: 0,
+    liveAnnouncement: '',
+    apiLatencyMs: undefined,
+
+    pushToast: (toastInput) => {
+      toastSequence += 1;
+      const id = `toast-${Date.now()}-${toastSequence}`;
+      const notice: ToastNotice = { id, ...toastInput };
+      set((state) => ({
+        toasts: [...state.toasts.slice(-3), notice],
+      }));
+      return id;
+    },
+
+    dismissToast: (id) => {
+      set((state) => ({
+        toasts: state.toasts.filter((t) => t.id !== id),
+      }));
+    },
+
+    hydrateWorkspace: async () => {
+      set({ isHydrating: true, dbStatus: 'initializing' });
+      try {
+        const { loadOrSeedIssues } = await import('../services/db');
+        const issues = await loadOrSeedIssues((progress) => {
+          set({
+            hydrationProgress: progress,
+            dbStatus: progress.phase === 'seeding' ? 'seeding' : 'initializing',
+          });
+        });
+
+        const { byId, maxIssueNumber } = normalizeIssues(issues);
+        const { filters, sort } = get();
+        const queryResult = await workerClient.hydrate(issues, filters, sort);
+
+        set({
+          byId,
+          totalIssueCount: issues.length,
+          maxIssueNumber,
+          filteredIdsByStatus: queryResult.filteredIdsByStatus,
+          allFilteredIds: queryResult.allFilteredIds,
+          totalMatches: queryResult.totalMatches,
+          lastWorkerDurationMs: queryResult.durationMs,
+          isHydrating: false,
+          dbStatus: 'ready',
+          liveAnnouncement: `Loaded ${issues.length.toLocaleString()} workspace issues`,
+        });
+      } catch (err) {
+        if (err instanceof StaleWorkerRequestError) return;
+        set({ isHydrating: false, dbStatus: 'error' });
+      }
+    },
+
+    resetDataset: async () => {
+      set({
+        isHydrating: true,
+        selectedIssueId: null,
+        filters: DEFAULT_FILTERS,
+        sort: DEFAULT_SORT,
+        dbStatus: 'seeding',
+      });
+      try {
+        const { resetAndReseedDatabase } = await import('../services/db');
+        const issues = await resetAndReseedDatabase((progress) => {
+          set({ hydrationProgress: progress });
+        });
+        const { byId, maxIssueNumber } = normalizeIssues(issues);
+        const queryResult = await workerClient.hydrate(
+          issues,
+          DEFAULT_FILTERS,
+          DEFAULT_SORT,
+        );
+        set({
+          byId,
+          totalIssueCount: issues.length,
+          maxIssueNumber,
+          filteredIdsByStatus: queryResult.filteredIdsByStatus,
+          allFilteredIds: queryResult.allFilteredIds,
+          totalMatches: queryResult.totalMatches,
+          lastWorkerDurationMs: queryResult.durationMs,
+          isHydrating: false,
+          dbStatus: 'ready',
+          liveAnnouncement: 'Reset workspace to 50,000 baseline issues',
+        });
+        tabSync.broadcastReset();
+      } catch (err) {
+        if (err instanceof StaleWorkerRequestError) return;
+        set({ isHydrating: false, dbStatus: 'error' });
+      }
+    },
+
+    setViewMode: (mode) => {
+      set({
+        viewMode: mode,
+        liveAnnouncement: `Switched to ${mode === 'board' ? 'Board' : 'Table'} view`,
+      });
+    },
+
+    selectIssue: (issueId) => {
+      set({ selectedIssueId: issueId });
+    },
+
+    setCreateModalOpen: (open) => {
+      set({ isCreateModalOpen: open });
+    },
+
+    setCommandPaletteOpen: (open) => {
+      set({ isCommandPaletteOpen: open });
+    },
+
+    setSearchQuery: async (query) => {
+      const nextFilters: FilterState = { ...get().filters, query };
+      set({ filters: nextFilters });
+      await runWorkerQuery(nextFilters, get().sort);
+    },
+
+    togglePriorityFilter: async (priority) => {
+      const current = get().filters;
+      const nextFilters: FilterState = {
+        ...current,
+        priorities: toggleArrayItem(current.priorities, priority),
+      };
+      set({ filters: nextFilters });
+      await runWorkerQuery(nextFilters, get().sort);
+    },
+
+    toggleCategoryFilter: async (category) => {
+      const current = get().filters;
+      const nextFilters: FilterState = {
+        ...current,
+        categories: toggleArrayItem(current.categories, category),
+      };
+      set({ filters: nextFilters });
+      await runWorkerQuery(nextFilters, get().sort);
+    },
+
+    toggleAssigneeFilter: async (assignee) => {
+      const current = get().filters;
+      const nextFilters: FilterState = {
+        ...current,
+        assignees: toggleArrayItem(current.assignees, assignee),
+      };
+      set({ filters: nextFilters });
+      await runWorkerQuery(nextFilters, get().sort);
+    },
+
+    clearFilters: async () => {
+      set({ filters: DEFAULT_FILTERS });
+      await runWorkerQuery(DEFAULT_FILTERS, get().sort);
+    },
+
+    setSort: async (field) => {
+      const currentSort = get().sort;
+      const nextSort: SortState =
+        currentSort.field === field
+          ? {
+              field,
+              direction: currentSort.direction === 'asc' ? 'desc' : 'asc',
+            }
+          : {
+              field,
+              direction: field === 'updatedAt' ? 'desc' : 'asc',
+            };
+      set({ sort: nextSort });
+      await runWorkerQuery(get().filters, nextSort);
+    },
+
+    setSimulateFailure: (enabled) => {
+      set({
+        simulateFailure: enabled,
+        liveAnnouncement: enabled
+          ? 'Simulated API failure mode enabled'
+          : 'Simulated API failure mode disabled',
+      });
+    },
+
+    updateIssueOptimistic: async (issueId, patch) => {
+      const previousIssue = get().byId[issueId];
+      if (!previousIssue) return false;
+
+      const updatedIssue: Issue = {
+        ...previousIssue,
+        ...patch,
+        updatedAt: Date.now(),
+      };
+
+      // 1. Immediate 0ms synchronous optimistic update in Zustand
+      set((state) => {
+        const nextById = { ...state.byId, [issueId]: updatedIssue };
+        const nextByStatus = syncUpdateFilteredByStatus(
+          state.filteredIdsByStatus,
+          nextById,
+          updatedIssue,
+          previousIssue.status,
+        );
+        return {
+          byId: nextById,
+          filteredIdsByStatus: nextByStatus,
+          pendingIssueIds: { ...state.pendingIssueIds, [issueId]: true },
+          liveAnnouncement: `Updated ${updatedIssue.key} to ${STATUS_LABELS[updatedIssue.status]}`,
+        };
+      });
+
+      // Keep off-main-thread Worker mirror synchronously queued
+      void syncWorkerUpsert(
+        updatedIssue,
+        `Updated ${updatedIssue.key} to ${STATUS_LABELS[updatedIssue.status]}`,
+      );
+
+      // 2. Simulated Cloud API round-trip (280–360ms)
+      try {
+        const { simulateFailure, apiLatencyMs } = get();
+        const confirmed = await mockCloudApi.updateIssue(updatedIssue, {
+          shouldFail: simulateFailure,
+          latencyMs: apiLatencyMs,
+        });
+
+        clearPendingFlag(issueId);
+
+        const { persistIssue } = await import('../services/db');
+        await persistIssue(confirmed);
+        tabSync.broadcastUpsert(confirmed);
+        return true;
+      } catch {
+        // 3. Atomic Rollback to snapshot `previousIssue`
+        const rollbackTitle = buildRollbackMessage(previousIssue, updatedIssue);
+
+        set((state) => {
+          const revertedById = { ...state.byId, [issueId]: previousIssue };
+          const revertedByStatus = syncUpdateFilteredByStatus(
+            state.filteredIdsByStatus,
+            revertedById,
+            previousIssue,
+            updatedIssue.status,
+          );
+          const nextPending = { ...state.pendingIssueIds };
+          delete nextPending[issueId];
+
+          return {
+            byId: revertedById,
+            filteredIdsByStatus: revertedByStatus,
+            pendingIssueIds: nextPending,
+            liveAnnouncement: rollbackTitle,
+          };
+        });
+
+        await syncWorkerUpsert(previousIssue, rollbackTitle);
+
+        get().pushToast({
+          variant: 'error',
+          title: rollbackTitle,
+          description: 'The cloud mutation failed. Local state was restored atomically.',
+          retryLabel: 'Retry',
+          onRetry: () => {
+            void get().updateIssueOptimistic(issueId, patch);
+          },
+        });
+
+        return false;
+      }
+    },
+
+    moveIssueOptimistic: async (issueId, targetStatus, prevIssueId, nextIssueId) => {
+      const state = get();
+      const activeIssue = state.byId[issueId];
+      if (!activeIssue) return false;
+
+      const prevRank = prevIssueId ? state.byId[prevIssueId]?.rank : undefined;
+      let nextRank = nextIssueId ? state.byId[nextIssueId]?.rank : undefined;
+
+      // Defensive safeguard: ensure strictly prevRank < nextRank
+      if (prevRank !== undefined && nextRank !== undefined && prevRank >= nextRank) {
+        nextRank = undefined;
+      }
+
+      // If dropping into an empty filtered column, prepend cleanly before any existing hidden item
+      if (prevRank === undefined && nextRank === undefined) {
+        nextRank = findFirstRankInStatus(state.byId, targetStatus);
+      }
+
+      // Skip no-op drop when neither status nor relative rank bounds require change
+      if (
+        activeIssue.status === targetStatus &&
+        (prevRank === undefined || compareRanks(prevRank, activeIssue.rank) < 0) &&
+        (nextRank === undefined || compareRanks(activeIssue.rank, nextRank) < 0) &&
+        (prevIssueId !== undefined || nextIssueId !== undefined)
+      ) {
+        return true;
+      }
+
+      const nextRankString = generateRankBetween(prevRank, nextRank);
+
+      return state.updateIssueOptimistic(issueId, {
+        status: targetStatus,
+        rank: nextRankString,
+      });
+    },
+
+    createIssueOptimistic: async (input) => {
+      const state = get();
+      const nextNumber = state.maxIssueNumber + 1;
+      const key = `CAD-${nextNumber}`;
+      const firstRank = findFirstRankInStatus(state.byId, input.status);
+      const rank = generateRankBetween(undefined, firstRank);
+      const now = Date.now();
+
+      const newIssue: Issue = {
+        id: key,
+        key,
+        number: nextNumber,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        status: input.status,
+        priority: input.priority,
+        category: input.category,
+        assignee: input.assignee,
+        rank,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      // 1. Optimistic insertion
+      set((prev) => {
+        const nextById = { ...prev.byId, [newIssue.id]: newIssue };
+        const nextByStatus = syncUpdateFilteredByStatus(
+          prev.filteredIdsByStatus,
+          nextById,
+          newIssue,
+        );
+        return {
+          byId: nextById,
+          totalIssueCount: prev.totalIssueCount + 1,
+          maxIssueNumber: nextNumber,
+          filteredIdsByStatus: nextByStatus,
+          allFilteredIds: [newIssue.id, ...prev.allFilteredIds],
+          totalMatches: prev.totalMatches + 1,
+          pendingIssueIds: { ...prev.pendingIssueIds, [newIssue.id]: true },
+          liveAnnouncement: `Created ${newIssue.key} in ${STATUS_LABELS[newIssue.status]}`,
+        };
+      });
+
+      void syncWorkerUpsert(
+        newIssue,
+        `Created ${newIssue.key} in ${STATUS_LABELS[newIssue.status]}`,
+      );
+
+      // 2. Cloud confirmation
+      try {
+        const { simulateFailure, apiLatencyMs } = get();
+        const confirmed = await mockCloudApi.createIssue(newIssue, {
+          shouldFail: simulateFailure,
+          latencyMs: apiLatencyMs,
+        });
+
+        clearPendingFlag(newIssue.id);
+
+        const { persistIssue } = await import('../services/db');
+        await persistIssue(confirmed);
+        tabSync.broadcastUpsert(confirmed);
+        return confirmed;
+      } catch {
+        // 3. Atomic Rollback of optimistic creation
+        const rollbackTitle = `Sync failed — rolled back creation of ${newIssue.key}`;
+
+        set((prev) => {
+          const revertedById = { ...prev.byId };
+          delete revertedById[newIssue.id];
+
+          const nextPending = { ...prev.pendingIssueIds };
+          delete nextPending[newIssue.id];
+
+          return {
+            byId: revertedById,
+            totalIssueCount: Math.max(0, prev.totalIssueCount - 1),
+            filteredIdsByStatus: {
+              backlog: prev.filteredIdsByStatus.backlog.filter((id) => id !== newIssue.id),
+              in_progress: prev.filteredIdsByStatus.in_progress.filter(
+                (id) => id !== newIssue.id,
+              ),
+              in_review: prev.filteredIdsByStatus.in_review.filter(
+                (id) => id !== newIssue.id,
+              ),
+              done: prev.filteredIdsByStatus.done.filter((id) => id !== newIssue.id),
+            },
+            allFilteredIds: prev.allFilteredIds.filter((id) => id !== newIssue.id),
+            totalMatches: Math.max(0, prev.totalMatches - 1),
+            selectedIssueId:
+              prev.selectedIssueId === newIssue.id ? null : prev.selectedIssueId,
+            pendingIssueIds: nextPending,
+            liveAnnouncement: rollbackTitle,
+          };
+        });
+
+        await syncWorkerDelete(newIssue.id, rollbackTitle);
+
+        get().pushToast({
+          variant: 'error',
+          title: rollbackTitle,
+          description: 'Cloud API rejected issue creation. Local state was reverted.',
+          retryLabel: 'Retry',
+          onRetry: () => {
+            void get().createIssueOptimistic(input);
+          },
+        });
+
+        return null;
+      }
+    },
+
+    applyExternalTabMessage: async (message) => {
+      if (message.type === 'ISSUE_UPSERTED') {
+        const incoming = message.issue;
+        set((state) => {
+          const existed = Boolean(state.byId[incoming.id]);
+          return {
+            byId: { ...state.byId, [incoming.id]: incoming },
+            totalIssueCount: existed ? state.totalIssueCount : state.totalIssueCount + 1,
+            maxIssueNumber: Math.max(state.maxIssueNumber, incoming.number),
+          };
+        });
+        await syncWorkerUpsert(
+          incoming,
+          `Synced ${incoming.key} update from another open tab`,
+        );
+      } else if (message.type === 'ISSUE_DELETED') {
+        set((state) => {
+          if (!state.byId[message.issueId]) return state;
+          const nextById = { ...state.byId };
+          delete nextById[message.issueId];
+          return {
+            byId: nextById,
+            totalIssueCount: Math.max(0, state.totalIssueCount - 1),
+            selectedIssueId:
+              state.selectedIssueId === message.issueId ? null : state.selectedIssueId,
+          };
+        });
+        await syncWorkerDelete(message.issueId);
+      } else if (message.type === 'DATASET_RESET') {
+        await get().hydrateWorkspace();
+      }
+    },
+  };
+});

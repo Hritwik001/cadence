@@ -1,0 +1,54 @@
+name: Cadence Enterprise CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-gates:
+    name: Lint, Typecheck, Unit Coverage, Bundle Guard & E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: ESLint strict check (zero warnings)
+        run: npm run lint
+
+      - name: TypeScript strict typecheck
+        run: npm run typecheck
+
+      - name: Vitest + RTL unit & component tests with coverage gate (85%+)
+        run: npm run test:coverage
+
+      - name: Production Vite build
+        run: npm run build
+
+      - name: Enforce <150 KB gzipped initial JS bundle budget
+        run: npm run check:bundle
+
+      - name: Cypress Headless Real-Browser E2E
+        uses: cypress-io/github-action@v6
+        with:
+          install: false
+          start: npm run preview
+          wait-on: 'http://localhost:4173'
+          wait-on-timeout: 60
+          browser: electron
