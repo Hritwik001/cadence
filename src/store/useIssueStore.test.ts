@@ -217,4 +217,28 @@ describe('useIssueStore — normalized state, optimistic mutations & atomic fail
     await useIssueStore.getState().resetDataset();
     expect(useIssueStore.getState().totalIssueCount).toBe(40);
   });
+
+  it('optimistically deletes an issue from store & IndexedDB and atomically restores it on API failure', async () => {
+    // 1. Simulated failure restores deleted issue atomically
+    useIssueStore.getState().setSimulateFailure(true);
+    useIssueStore.getState().selectIssue('CAD-1003');
+
+    const failPromise = useIssueStore.getState().deleteIssueOptimistic('CAD-1003');
+    // Immediate 0ms removal & drawer close
+    expect(useIssueStore.getState().byId['CAD-1003']).toBeUndefined();
+    expect(useIssueStore.getState().selectedIssueId).toBeNull();
+
+    const failOk = await failPromise;
+    expect(failOk).toBe(false);
+    expect(useIssueStore.getState().byId['CAD-1003']).toBeDefined();
+    expect(useIssueStore.getState().totalIssueCount).toBe(60);
+
+    // 2. Successful deletion removes from store & IndexedDB permanently
+    useIssueStore.getState().setSimulateFailure(false);
+    const deleteOk = await useIssueStore.getState().deleteIssueOptimistic('CAD-1003');
+    expect(deleteOk).toBe(true);
+    expect(useIssueStore.getState().byId['CAD-1003']).toBeUndefined();
+    expect(useIssueStore.getState().totalIssueCount).toBe(59);
+    expect(mockDbIssues.has('CAD-1003')).toBe(false);
+  });
 });

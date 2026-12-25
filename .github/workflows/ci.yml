@@ -44,10 +44,14 @@ jobs:
         run: npm run check:bundle
 
       - name: Cypress Headless Real-Browser E2E
-        uses: cypress-io/github-action@v6
-        with:
-          install: false
-          start: npm run preview
-          wait-on: 'http://localhost:4173'
-          wait-on-timeout: 60
-          browser: electron
+        run: |
+          npx vite preview --host 127.0.0.1 --port 4173 --strictPort &
+          PREVIEW_PID=$!
+          for i in $(seq 1 30); do
+            if curl -s http://127.0.0.1:4173 > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          CYPRESS_baseUrl=http://127.0.0.1:4173 xvfb-run -a npx cypress run --browser electron
+          kill $PREVIEW_PID || true

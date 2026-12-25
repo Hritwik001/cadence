@@ -110,4 +110,25 @@ describe('IssueDetailDrawer — accessible slide-over editing & optimistic updat
       'Sync failed — reverted CAD-2048 to Backlog',
     );
   });
+
+  it('requires inline confirmation before deleting an issue from the drawer', async () => {
+    const user = userEvent.setup();
+    render(<IssueDetailDrawer />);
+
+    await user.click(screen.getByTestId('delete-issue-button'));
+    expect(screen.getByTestId('confirm-delete-issue-button')).toBeInTheDocument();
+
+    // Cancel keeps the issue intact
+    await user.click(screen.getByTestId('cancel-delete-issue-button'));
+    expect(useIssueStore.getState().byId['CAD-2048']).toBeDefined();
+
+    // Confirm removes the issue optimistically and closes drawer
+    await user.click(screen.getByTestId('delete-issue-button'));
+    await user.click(screen.getByTestId('confirm-delete-issue-button'));
+
+    await waitFor(() => {
+      expect(useIssueStore.getState().byId['CAD-2048']).toBeUndefined();
+      expect(useIssueStore.getState().selectedIssueId).toBeNull();
+    });
+  });
 });

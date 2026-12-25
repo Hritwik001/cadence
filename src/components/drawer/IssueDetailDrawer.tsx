@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as Select from '@radix-ui/react-select';
-import { Check, ChevronDown, Clock, X } from 'lucide-react';
+import { Check, ChevronDown, Clock, Trash2, X } from 'lucide-react';
 import {
   ASSIGNEES,
   CATEGORIES,
@@ -102,9 +102,11 @@ export const IssueDetailDrawer: React.FC = () => {
   );
   const selectIssue = useIssueStore((s) => s.selectIssue);
   const updateIssueOptimistic = useIssueStore((s) => s.updateIssueOptimistic);
+  const deleteIssueOptimistic = useIssueStore((s) => s.deleteIssueOptimistic);
 
   const [titleDraft, setTitleDraft] = useState<string>('');
   const [descriptionDraft, setDescriptionDraft] = useState<string>('');
+  const [confirmingDelete, setConfirmingDelete] = useState<boolean>(false);
 
   // Keep local inline drafts synchronized with selected issue & atomic rollbacks
   const issueId = issue?.id;
@@ -120,6 +122,7 @@ export const IssueDetailDrawer: React.FC = () => {
       setTitleDraft(issueTitle);
       setDescriptionDraft(issueDescription);
     }
+    setConfirmingDelete(false);
   }, [issueId, issueTitle, issueDescription]);
 
   const isOpen = Boolean(selectedIssueId && issue);
@@ -176,16 +179,56 @@ export const IssueDetailDrawer: React.FC = () => {
                   )}
                 </div>
 
-                <Dialog.Close asChild>
-                  <button
-                    type="button"
-                    aria-label="Close issue detail drawer"
-                    data-testid="close-drawer-button"
-                    className="calm-transition inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-track hover:text-primary"
-                  >
-                    <X className="h-4 w-4" strokeWidth={1.75} />
-                  </button>
-                </Dialog.Close>
+                <div className="flex items-center gap-1.5">
+                  {confirmingDelete ? (
+                    <div className="inline-flex items-center gap-1 rounded-md border border-priority-p0/30 bg-priority-p0/5 px-1.5 py-0.5">
+                      <span className="px-1 text-[11px] font-medium text-priority-p0">
+                        Delete {issue.key}?
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="confirm-delete-issue-button"
+                        onClick={() => {
+                          setConfirmingDelete(false);
+                          void deleteIssueOptimistic(issue.id);
+                        }}
+                        className="calm-transition rounded bg-priority-p0 px-2 py-0.5 text-[11px] font-medium text-white hover:opacity-90"
+                      >
+                        Delete
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="cancel-delete-issue-button"
+                        onClick={() => setConfirmingDelete(false)}
+                        className="calm-transition rounded px-1.5 py-0.5 text-[11px] font-medium text-secondary hover:bg-track hover:text-primary"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmingDelete(true)}
+                      aria-label={`Delete issue ${issue.key}`}
+                      data-testid="delete-issue-button"
+                      title="Delete issue"
+                      className="calm-transition inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-priority-p0/10 hover:text-priority-p0"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    </button>
+                  )}
+
+                  <Dialog.Close asChild>
+                    <button
+                      type="button"
+                      aria-label="Close issue detail drawer"
+                      data-testid="close-drawer-button"
+                      className="calm-transition inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-track hover:text-primary"
+                    >
+                      <X className="h-4 w-4" strokeWidth={1.75} />
+                    </button>
+                  </Dialog.Close>
+                </div>
               </div>
 
               {/* Drawer Body */}

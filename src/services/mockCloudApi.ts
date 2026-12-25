@@ -57,4 +57,16 @@ export const mockCloudApi = {
 
     return issue;
   },
+
+  async deleteIssue(issueKey: string, options: CloudRequestOptions): Promise<void> {
+    const waitMs = computeRealisticLatency(options.latencyMs);
+    await delay(waitMs);
+
+    if (options.shouldFail) {
+      throw new SimulatedApiError(
+        `Cloud deletion rejected for ${issueKey} (503 Service Unavailable)`,
+        503,
+      );
+    }
+  },
 };

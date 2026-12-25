@@ -112,6 +112,7 @@ export interface IssueStoreState {
     nextIssueId?: string,
   ) => Promise<boolean>;
   createIssueOptimistic: (input: CreateIssueInput) => Promise<Issue | null>;
+  deleteIssueOptimistic: (issueId: string) => Promise<boolean>;
 
   applyExternalTabMessage: (message: TabSyncMessage) => Promise<void>;
   pushToast: (toast: Omit<ToastNotice, 'id'>) => string;
@@ -710,6 +711,96 @@ export const useIssueStore = create<IssueStoreState>((set, get) => {
         });
 
         return null;
+      }
+    },
+
+    deleteIssueOptimistic: async (issueId) => {
+      const snapshot = get().byId[issueId];
+      if (!snapshot) return false;
+
+      // 1. Immediate 0ms synchronous optimistic removal
+      set((prev) => {
+        const nextById = { ...prev.byId };
+        delete nextById[issueId];
+
+        const nextPending = { ...prev.pendingIssueIds };
+        delete nextPending[issueId];
+
+        const wasInFiltered = prev.allFilteredIds.includes(issueId);
+
+        return {
+          byId: nextById,
+          totalIssueCount: Math.max(0, prev.totalIssueCount - 1),
+          filteredIdsByStatus: {
+            backlog: prev.filteredIdsByStatus.backlog.filter((id) => id !== issueId),
+            in_progress: prev.filteredIdsByStatus.in_progress.filter(
+              (id) => id !== issueId,
+            ),
+            in_review: prev.filteredIdsByStatus.in_review.filter((id) => id !== issueId),
+            done: prev.filteredIdsByStatus.done.filter((id) => id !== issueId),
+          },
+          allFilteredIds: prev.allFilteredIds.filter((id) => id !== issueId),
+          totalMatches: wasInFiltered
+            ? Math.max(0, prev.totalMatches - 1)
+            : prev.totalMatches,
+          selectedIssueId: prev.selectedIssueId === issueId ? null : prev.selectedIssueId,
+          pendingIssueIds: nextPending,
+          liveAnnouncement: `Deleted ${snapshot.key}`,
+        };
+      });
+
+      void syncWorkerDelete(issueId, `Deleted ${snapshot.key}`);
+
+      // 2. Simulated Cloud API deletion round-trip
+      try {
+        const { simulateFailure, apiLatencyMs } = get();
+        await mockCloudApi.deleteIssue(snapshot.key, {
+          shouldFail: simulateFailure,
+          latencyMs: apiLatencyMs,
+        });
+
+        const { removePersistedIssue } = await import('../services/db');
+        await removePersistedIssue(issueId);
+        tabSync.broadcastDelete(issueId);
+
+        get().pushToast({
+          variant: 'info',
+          title: `Deleted ${snapshot.key}`,
+          description: 'Removed from workspace and local IndexedDB cache.',
+        });
+        return true;
+      } catch {
+        // 3. Atomic Rollback — restore deleted issue to exact rank & status
+        const rollbackTitle = `Sync failed — restored ${snapshot.key} to ${STATUS_LABELS[snapshot.status]}`;
+
+        set((prev) => {
+          const restoredById = { ...prev.byId, [snapshot.id]: snapshot };
+          const restoredByStatus = syncUpdateFilteredByStatus(
+            prev.filteredIdsByStatus,
+            restoredById,
+            snapshot,
+          );
+          return {
+            byId: restoredById,
+            totalIssueCount: prev.totalIssueCount + 1,
+            filteredIdsByStatus: restoredByStatus,
+            liveAnnouncement: rollbackTitle,
+          };
+        });
+
+        await syncWorkerUpsert(snapshot, rollbackTitle);
+
+        get().pushToast({
+          variant: 'error',
+          title: rollbackTitle,
+          description: 'Cloud deletion failed. The issue was restored atomically.',
+          retryLabel: 'Retry',
+          onRetry: () => {
+            void get().deleteIssueOptimistic(issueId);
+          },
+        });
+
+        return false;
       }
     },
 
